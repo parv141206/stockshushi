@@ -53,13 +53,15 @@ button:disabled { cursor: default; }
   background-repeat: repeat;
 }
 .shushi-board coords { font-family: "Nunito Variable", sans-serif; font-weight: 800; font-size: 11px; opacity: .75; }
-.shushi-board coords.ranks { left: 3px; top: 0; width: 12px; text-align: left; }
+.shushi-board coords.ranks.left { align-items: flex-start; }
+.shushi-board coords.ranks, .shushi-board coords.ranks.left { left: 3px; top: 0; width: 12px; text-align: left; }
 .shushi-board coords.ranks coord { transform: none; padding-top: 3px; }
 .shushi-board coords.files { bottom: 1px; left: 0; text-align: right; padding-right: 3px; }
 .shushi-board coords.files coord { padding-right: 4px; }
+/* The class names the colour of the square, so the letter takes the other one. */
 .shushi-board coord { text-transform: lowercase; }
-.shushi-board coord.coord-light { color: var(--board-light); }
-.shushi-board coord.coord-dark { color: var(--board-dark); }
+.shushi-board coord.coord-light { color: var(--board-dark); }
+.shushi-board coord.coord-dark { color: var(--board-light); }
 .shushi-board square.last-move { background: color-mix(in srgb, #ffd54a 48%, transparent); }
 .shushi-board square.selected { background: color-mix(in srgb, #ffd54a 68%, transparent); }
 .shushi-board square.check { background: radial-gradient(circle, #ff3b30cc 0%, #ff3b3066 50%, transparent 75%); }

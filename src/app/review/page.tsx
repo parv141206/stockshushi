@@ -1,2 +1,2 @@
-import { Page } from "@/components/ui";
-export default function P() { return <Page title="review">Soon</Page>; }
+import { Review } from "@/components/openings/review-session";
+export default function P() { return <Review />; }

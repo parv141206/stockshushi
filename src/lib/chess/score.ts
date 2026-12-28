@@ -15,7 +15,8 @@ export function moveAccuracy(before: number, after: number): number {
 /** "+1.3", "-0.4", "M4", "-M2" (White's view). */
 export function formatScore(s: Score): string {
   if (s.mate !== null) return s.mate < 0 ? `-M${-s.mate}` : `M${s.mate}`;
-  const p = (s.cp ?? 0) / 100;
+  // Round first, so a tiny negative score reads "0.0" and not "-0.0".
+  const p = Math.round((s.cp ?? 0) / 10) / 10 || 0;
   return `${p > 0 ? "+" : ""}${p.toFixed(1)}`;
 }
 /** FEN without the move counters: the key for the book, cards and names. */

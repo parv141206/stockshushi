@@ -1,2 +1,4 @@
-import { Page } from "@/components/ui";
-export default function P() { return <Page title="settings">Soon</Page>; }
+import type { Metadata } from "next";
+import { SettingsPage } from "@/components/settings/settings-page";
+export const metadata: Metadata = { title: "Settings" };
+export default function P() { return <SettingsPage />; }

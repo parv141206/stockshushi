@@ -1,2 +1,5 @@
-import { Page } from "@/components/ui";
-export default function P() { return <Page title="mistakes">Soon</Page>; }
+import type { Metadata } from "next";
+import { MistakesPage } from "@/components/mistakes/mistakes-page";
+
+export const metadata: Metadata = { title: "My mistakes" };
+export default function P() { return <MistakesPage />; }

@@ -1,0 +1,43 @@
+# StockShushi
+
+A cozy chess trainer that runs on your own computer. It teaches you openings from both sides, drills them until they stick, plays you like a human would, and turns your own mistakes into exercises.
+
+![Today](docs/screenshots/today.png)
+
+## What it does
+
+- **Openings.** Courses laid out as a path. You learn a line, then spaced repetition brings each position back just before you forget it.
+- **Puzzles.** Taken from the Lichess database and matched to your rating.
+- **Middlegames.** The plans that follow from your openings, plus short lessons on the ideas that decide club games.
+- **Play.** Games against Maia, a network trained to move like people of a given rating. An optional coach speaks up when you blunder.
+- **Games.** Import from chess.com, Lichess or a PGN file. Every move gets a label, a better option and a reason.
+- **My mistakes.** Bad moves from your games come back as drills.
+
+## Setup
+
+You need Node 22 or newer, [pnpm](https://pnpm.io) and a recent Chrome (the only browser this is tested in).
+
+```sh
+pnpm install
+pnpm run setup   # downloads engines, puzzles and the opening book, only needed once
+pnpm dev
+```
+
+Then open http://localhost:3456. Setup downloads about 311 MB of puzzles and builds an opening book from real games, which can take an hour. `pnpm run setup --quick` builds a smaller book in a few minutes. You can run it again if it was interrupted.
+
+## How it works
+
+Stockfish and Maia both run in your browser. Stockfish judges moves on the spot, so you can leave the prepared lines and still get an answer. Explanations come from facts checked on the board or from the engine's own line.
+
+Nothing leaves your machine, except when you ask for your public games from chess.com or Lichess. Your progress is one SQLite file, `data/stockshushi.db`. You can save and load it as JSON under Settings.
+
+It is built with Next.js, tRPC, Drizzle and SQLite. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts fit together.
+
+```sh
+pnpm test        # unit tests
+pnpm typecheck
+```
+
+## Licence
+
+AGPL-3.0-or-later. Engines, puzzles, pieces and sounds come from other open projects, listed in [docs/CREDITS.md](docs/CREDITS.md).

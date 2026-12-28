@@ -17,6 +17,8 @@ export const settingsSchema = z.object({
   engineDepth: z.number().int().min(8).max(24),
   /** Slugs of courses on the user's path. */
   activeCourses: z.array(z.string()),
+  /** False until the welcome page is finished or skipped. */
+  onboarded: z.boolean(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   engineDepth: 14,
   activeCourses: ["london", "caro-kann", "kings-indian"],
+  onboarded: false,
 };
 
 /** Lichess ratings run higher than chess.com ones around club level. Rough, but only used to pick a band. */

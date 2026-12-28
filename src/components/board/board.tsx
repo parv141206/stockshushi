@@ -50,7 +50,7 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
   }, [fen]);
 
   useEffect(() => {
-    const api = Chessground(el.current!, { animation: { enabled: true, duration: 180 }, premovable: { enabled: false }, drawable: { enabled: true, defaultSnapToValidMove: true } });
+    const api = Chessground(el.current!, { ranksPosition: "left", animation: { enabled: true, duration: 180 }, premovable: { enabled: false }, drawable: { enabled: true, defaultSnapToValidMove: true } });
     cg.current = api;
     const ro = new ResizeObserver(() => api.redrawAll());
     ro.observe(el.current!);
@@ -61,10 +61,12 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
   const marksKey = JSON.stringify(marks ?? {});
   useEffect(() => {
     const custom = new Map<Key, string>(Object.entries(JSON.parse(marksKey) as Record<string, string>).map(([k, v]) => [k as Key, `sq-${v}`]));
+    const viewOnly = movable === "none";
+    const unlocked = cg.current?.state.viewOnly && !viewOnly;
     cg.current?.set({
       fen, orientation, turnColor: turn, check: check ? turn : false,
       lastMove: lastKey ? [lastKey.slice(0, 2) as Key, lastKey.slice(2, 4) as Key] : undefined,
-      viewOnly: movable === "none",
+      viewOnly,
       movable: {
         free: false, color: movable === "none" ? undefined : movable, dests, showDests: true,
         events: {
@@ -79,6 +81,8 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
       },
       highlight: { lastMove: true, check: true, custom },
     });
+    // Chessground only attaches its mouse handlers while drawing a board that is not view-only.
+    if (unlocked) cg.current?.redrawAll();
     // `nonce` forces a resync after every attempted move.
   }, [fen, orientation, movable, turn, dests, check, lastKey, marksKey, nonce]);
 
