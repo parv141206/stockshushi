@@ -8,7 +8,7 @@ import { db, ref } from "@/server/db";
 import { puzzles, puzzleThemes } from "@/server/db/ref-schema";
 import { puzzleAttempts, streakRuns } from "@/server/db/schema";
 import { getSettings, setSettings } from "@/server/settings";
-import { publicProcedure, router } from "../trpc";
+import { procedure, router } from "../trpc";
 
 const K = 24;
 /** A missed puzzle rests this long before it may come back. */
@@ -79,7 +79,7 @@ async function load(id: string, again: boolean) {
 
 export const puzzlesRouter = router({
   /** `theme`: a Lichess theme, "opening:<Family>", "missed", or nothing for the smart mix. */
-  next: publicProcedure.input(z.object({ theme: z.string().optional(), exclude: z.array(z.string()).default([]) })).query(async ({ input }) => {
+  next: procedure.input(z.object({ theme: z.string().optional(), exclude: z.array(z.string()).default([]) })).query(async ({ input }) => {
     const { puzzleRating } = await getSettings();
     const attempts = await recentAttempts();
     const onlyMissed = input.theme === "missed";
@@ -97,25 +97,25 @@ export const puzzlesRouter = router({
   }),
 
   /** The next puzzle of a streak: harder with every solve, never one seen before while there are new ones. */
-  streakNext: publicProcedure.input(z.object({ solved: z.number().int().min(0), exclude: z.array(z.string()).max(500).default([]) })).query(async ({ input }) => {
+  streakNext: procedure.input(z.object({ solved: z.number().int().min(0), exclude: z.array(z.string()).max(500).default([]) })).query(async ({ input }) => {
     const id = await pick(null, streakRating((await getSettings()).puzzleRating, input.solved), input.exclude);
     return id ? load(id, false) : null;
   }),
 
   /** Called after every solve with the same `id`, so the best score is safe whatever happens next. */
-  streakSave: publicProcedure.input(z.object({ id: z.string().uuid(), score: z.number().int().min(1), peak: z.number().int() })).mutation(async ({ input }) => {
+  streakSave: procedure.input(z.object({ id: z.string().uuid(), score: z.number().int().min(1), peak: z.number().int() })).mutation(async ({ input }) => {
     const row = { score: input.score, peak: input.peak, at: Date.now() };
     await db.insert(streakRuns).values({ id: input.id, ...row }).onConflictDoUpdate({ target: streakRuns.id, set: row });
   }),
 
-  streaks: publicProcedure.query(async () => {
+  streaks: procedure.query(async () => {
     const top = await db.select().from(streakRuns).orderBy(desc(streakRuns.score), desc(streakRuns.peak)).limit(1);
     const recent = await db.select().from(streakRuns).orderBy(desc(streakRuns.at)).limit(5);
     return { best: top[0] ?? null, recent };
   }),
 
   /** One result per puzzle shown: the first wrong move or a peek at the solution counts as a miss. */
-  attempt: publicProcedure
+  attempt: procedure
     .input(z.object({ id: z.string(), correct: z.boolean(), usedHint: z.boolean(), ms: z.number().int().min(0), /** False in a streak: it counts as practice but leaves the rating alone. */ rated: z.boolean().default(true) }))
     .mutation(async ({ input }) => {
       const [p] = await ref.select().from(puzzles).where(eq(puzzles.id, input.id));
@@ -137,7 +137,7 @@ export const puzzlesRouter = router({
       return { rating, delta: rating - before, placement: placing ? placement - 1 : placement };
     }),
 
-  stats: publicProcedure.query(async () => {
+  stats: procedure.query(async () => {
     const attempts = await recentAttempts();
     const [any] = await orEmpty(ref.select({ id: puzzles.id }).from(puzzles).limit(1));
     return { ready: !!any, rating: (await getSettings()).puzzleRating, themes: themeStats(attempts), missed: missedIds(attempts).length };

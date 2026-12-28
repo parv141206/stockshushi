@@ -4,6 +4,7 @@ import type { Api } from "@lichess-org/chessground/api";
 import type { Key } from "@lichess-org/chessground/types";
 import { Chess, SQUARES } from "chess.js";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { premoveDests } from "./premove";
 import { Drawings, useDrawing } from "./drawing";
 import { cn } from "@/lib/cn";
 import { useSettings } from "@/lib/use-settings";
@@ -21,9 +22,11 @@ export interface BoardProps {
   lastMove?: string | null;
   arrows?: Arrow[];
   /** square -> "good" | "bad" | "hint" */
-  marks?: Record<string, "good" | "bad" | "hint">;
+  marks?: Record<string, "good" | "bad" | "hint" | "pre">;
   /** Small round badge on a square, e.g. a move class in game review. */
   badge?: { square: string; node: React.ReactNode } | null;
+  /** Set while the other side is to move: this side may queue moves. They arrive in `onMove` like any other, without a promotion. */
+  premove?: Color;
   /** Right-click arrows and squares. Off for thumbnails. */
   drawable?: boolean;
   className?: string;
@@ -32,7 +35,7 @@ export interface BoardProps {
 const PROMO = ["q", "n", "r", "b"] as const;
 const NAMES = { q: "Queen", n: "Knight", r: "Rook", b: "Bishop" };
 
-export function Board({ fen, orientation = "white", movable = "none", onMove, lastMove, arrows, marks, badge, drawable = true, className }: BoardProps) {
+export function Board({ fen, orientation = "white", movable = "none", onMove, lastMove, arrows, marks, badge, premove, drawable = true, className }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const cg = useRef<Api | null>(null);
   const cb = useRef(onMove);
@@ -42,6 +45,7 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
   const pieces = useSettings((s) => s.pieces);
 
   const { turn, dests, check } = useMemo(() => {
+    if (premove) return { turn: premove, dests: premoveDests(fen, premove) as Map<Key, Key[]>, check: false };
     const c = new Chess(fen);
     const d = new Map<Key, Key[]>();
     for (const s of SQUARES) {
@@ -49,7 +53,7 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
       if (m.length) d.set(s as Key, [...new Set(m.map((x) => x.to as Key))]);
     }
     return { turn: (c.turn() === "w" ? "white" : "black") as Color, dests: d, check: c.inCheck() };
-  }, [fen]);
+  }, [fen, premove]);
 
   useEffect(() => {
     const api = Chessground(el.current!, { ranksPosition: "left", animation: { enabled: true, duration: 180 }, premovable: { enabled: false }, drawable: { enabled: false } });
@@ -80,6 +84,7 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
         free: false, color: movable === "none" ? undefined : movable, dests, showDests: true,
         events: {
           after: (from, to) => {
+            if (premove) { cb.current?.(from + to); return setNonce((n) => n + 1); }
             const piece = new Chess(fen).get(from as never);
             if (piece?.type === "p" && (to[1] === "8" || to[1] === "1")) return setPromo({ from, to, color: piece.color === "w" ? "white" : "black" });
             cb.current?.(from + to);
@@ -93,7 +98,7 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
     // Chessground only attaches its mouse handlers while drawing a board that is not view-only.
     if (unlocked) cg.current?.redrawAll();
     // `nonce` forces a resync after every attempted move.
-  }, [fen, orientation, movable, turn, dests, check, lastKey, marksKey, nonce]);
+  }, [fen, orientation, movable, premove, turn, dests, check, lastKey, marksKey, nonce]);
 
   // Only the square colours change here: a full `set` would interrupt a piece being dragged.
   useEffect(() => {

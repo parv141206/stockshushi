@@ -40,3 +40,10 @@ Never delete or reset `data/stockshushi.db`; for write tests use `STOCKSHUSHI_DA
 RAM is limited: one headless Chrome at a time per agent, always closed. Keep each command under about a minute, or run it in the background.
 Check: `pnpm tsc --noEmit` (ignore errors in files you do not own), `pnpm vitest run <file>`, `node scripts/shot.mjs /route shots/<area>-x.png 1440 900` and LOOK at the picture.
 Do interactive checks with playwright-core (`channel: "chrome"`): really play moves by clicking squares and confirm what happens.
+
+## Online
+
+- `src/server/db/index.ts` uses Turso when `TURSO_DATABASE_URL` is set, else the local file. `reference.db` is always a file, shipped with the server.
+- `scripts/vercel-build.ts` fetches engines and `reference.db`, migrates, then builds. Servers online never migrate by themselves.
+- `src/server/auth.ts`: one account, scrypt, hashed session tokens, locks per address. Every tRPC call goes through `procedure`, which needs a session.
+- Dates: use `src/server/day.ts`, never the server's own clock zone.

@@ -133,7 +133,7 @@ function DataSection() {
   const n = (k: string) => pending?.tables[k]?.length ?? 0;
   return (
     <Section id="data" title="My data">
-      <p className="text-ink2 -mt-2">Everything lives in one file on this computer. Save a copy now and then, or move it to another machine.</p>
+      <p className="text-ink2 -mt-2">Save a copy of all your progress now and then, or load one from another machine.</p>
       <div className="flex gap-3">
         <Button variant="secondary" disabled={backup.isPending} onClick={() => { setProblem(""); backup.mutate(); }}><Download className="size-4" />Save a backup</Button>
         <Button variant="secondary" onClick={() => file.current?.click()}><Upload className="size-4" />Load a backup</Button>

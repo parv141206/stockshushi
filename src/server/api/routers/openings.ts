@@ -11,7 +11,7 @@ import { activity, customLines, openingCards, unitProgress } from "@/server/db/s
 import { loadCourses, nextUnitOf, strengthOf, type LoadedCourse } from "@/server/openings/courses";
 import { interleave, orphanRep, planReps, type Rep } from "@/server/openings/plan";
 import { getSettings } from "@/server/settings";
-import { publicProcedure, router } from "../trpc";
+import { procedure, router } from "../trpc";
 
 const REVIEW_CARDS = 40;
 const EXTRA_CARDS = 12;
@@ -51,7 +51,7 @@ const uci = z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
 const unitKey = z.object({ course: z.string(), unit: z.string() });
 
 export const openingsRouter = router({
-  list: publicProcedure.query(async () => {
+  list: procedure.query(async () => {
     const now = Date.now();
     const { activeCourses } = await getSettings();
     return (await loadCourses()).map((l) => {
@@ -67,7 +67,7 @@ export const openingsRouter = router({
     });
   }),
 
-  course: publicProcedure.input(z.object({ slug: z.string() })).query(async ({ input }) => {
+  course: procedure.input(z.object({ slug: z.string() })).query(async ({ input }) => {
     const l = await load(input.slug);
     const { units: _units, mirror, ...info } = l.course;
     const other = mirror ? courseBySlug(mirror) : undefined;
@@ -88,7 +88,7 @@ export const openingsRouter = router({
   }),
 
   /** The next unit on the active path. Takes turns between courses so both colours move forward. */
-  continueUnit: publicProcedure.query(async () => {
+  continueUnit: procedure.query(async () => {
     const { activeCourses } = await getSettings();
     const open = (await loadCourses(activeCourses))
       .map((l) => ({ l, unit: nextUnitOf(l), done: [...l.progress.values()].filter((p) => p.runs).length, order: activeCourses.indexOf(l.course.slug) }))
@@ -98,7 +98,7 @@ export const openingsRouter = router({
     return first ? { course: first.l.course.slug, courseName: first.l.course.name, unit: first.unit!.id, unitTitle: first.unit!.title, unitGoal: first.unit!.goal } : null;
   }),
 
-  startUnit: publicProcedure.input(unitKey).query(async ({ input }) => {
+  startUnit: procedure.input(unitKey).query(async ({ input }) => {
     const l = await load(input.course);
     const i = l.units.findIndex((u) => u.id === input.unit);
     const unit = l.units[i];
@@ -122,7 +122,7 @@ export const openingsRouter = router({
   }),
 
   /** `learned` only creates the card. Otherwise the first answer per session grades it; later ones change nothing. */
-  answer: publicProcedure
+  answer: procedure
     .input(z.object({ session: z.string().min(8).max(64), course: z.string(), epd: z.string(), uci, learned: z.boolean().default(false), hint: z.boolean().default(false), ms: z.number().min(0) }))
     .mutation(async ({ ctx, input }) => {
       const where = and(eq(openingCards.course, input.course), eq(openingCards.epd, input.epd));
@@ -148,7 +148,7 @@ export const openingsRouter = router({
       return { correct, counted: true, due: next.due };
     }),
 
-  finishUnit: publicProcedure.input(unitKey.extend({ correct: z.number().min(0), total: z.number().int().min(1) })).mutation(async ({ ctx, input }) => {
+  finishUnit: procedure.input(unitKey.extend({ correct: z.number().min(0), total: z.number().int().min(1) })).mutation(async ({ ctx, input }) => {
     const l = await load(input.course);
     if (!l.units.some((u) => u.id === input.unit)) throw new TRPCError({ code: "NOT_FOUND", message: "There is no unit by that name in this course." });
     const accuracy = Math.min(1, input.correct / input.total);
@@ -164,7 +164,7 @@ export const openingsRouter = router({
   }),
 
   /** Due cards of all courses, mixed. `extra` serves the weakest cards when nothing is due. */
-  due: publicProcedure.input(z.object({ extra: z.boolean().default(false) })).query(async ({ ctx, input }) => {
+  due: procedure.input(z.object({ extra: z.boolean().default(false) })).query(async ({ ctx, input }) => {
     const now = Date.now();
     const total = (await ctx.db.select({ n: sql<number>`count(*)` }).from(openingCards).where(lte(openingCards.due, now)))[0]?.n ?? 0;
     const known = (await ctx.db.select({ n: sql<number>`count(*)` }).from(openingCards))[0]?.n ?? 0;
@@ -187,7 +187,7 @@ export const openingsRouter = router({
   }),
 
   /** Keep a branch met in surprise mode: UCI moves from the start, ending with the user's reply. */
-  addLine: publicProcedure
+  addLine: procedure
     .input(z.object({ course: z.string(), name: z.string().trim().min(1).max(80), moves: z.array(uci).min(2).max(60), source: z.string().max(40).default("surprise") }))
     .mutation(async ({ ctx, input }) => {
       const l = await load(input.course);
@@ -208,7 +208,7 @@ export const openingsRouter = router({
       return { id, added: !same };
     }),
 
-  removeLine: publicProcedure.input(z.object({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
+  removeLine: procedure.input(z.object({ id: z.number().int() })).mutation(async ({ ctx, input }) => {
     const [row] = await ctx.db.delete(customLines).where(eq(customLines.id, input.id)).returning();
     if (!row) return { removed: false };
     const [l] = await loadCourses([row.course]);

@@ -16,7 +16,7 @@ import { openingCheck } from "@/server/games/opening-check";
 import { fetchChesscom, fetchLichess, monthOf } from "@/server/games/sources";
 import { loadCourses } from "@/server/openings/courses";
 import { getSettings } from "@/server/settings";
-import { publicProcedure, router } from "../trpc";
+import { procedure, router } from "../trpc";
 
 const color = z.enum(["white", "black"]);
 
@@ -53,7 +53,7 @@ const reviewSchema = z.custom<GameReview>((v) => {
 
 export const gamesRouter = router({
   /** Light rows only: no PGN and no review body. */
-  list: publicProcedure.query(({ ctx }) =>
+  list: procedure.query(({ ctx }) =>
     ctx.db.select({
       id: games.id, source: games.source, white: games.white, black: games.black, whiteElo: games.whiteElo, blackElo: games.blackElo,
       myColor: games.myColor, result: games.result, speed: games.speed, opening: games.opening, playedAt: games.playedAt, reviewedAt: games.reviewedAt,
@@ -61,14 +61,14 @@ export const gamesRouter = router({
     }).from(games).orderBy(desc(games.playedAt)),
   ),
 
-  get: publicProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
+  get: procedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
     const [g] = await ctx.db.select().from(games).where(eq(games.id, input.id));
     if (!g) throw new TRPCError({ code: "NOT_FOUND", message: "This game is not here. It may have been removed." });
     return g;
   }),
 
   /** Where the game left my active courses for the side I had. Null when it never entered one. */
-  openingCheck: publicProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
+  openingCheck: procedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
     const [g] = await ctx.db.select({ pgn: games.pgn, myColor: games.myColor }).from(games).where(eq(games.id, input.id));
     if (!g) return null;
     const chess = new Chess();
@@ -81,7 +81,7 @@ export const gamesRouter = router({
   }),
 
   /** Fetch recent games. `older` continues before what we already have, or before `cursor` if given. */
-  sync: publicProcedure
+  sync: procedure
     .input(z.object({ source: z.enum(["chesscom", "lichess"]), months: z.number().int().min(1).max(12).default(3), older: z.boolean().default(false), cursor: z.string().optional(), user: z.string().max(60).optional() }))
     .mutation(async ({ ctx, input }) => {
       const s = await getSettings();
@@ -97,7 +97,7 @@ export const gamesRouter = router({
     }),
 
   /** One or many games. Games whose side cannot be told come back in `ask`; send again with `me` or `myColor`. */
-  importPgn: publicProcedure
+  importPgn: procedure
     .input(z.object({ pgn: z.string().min(1).max(8_000_000), me: z.string().optional(), myColor: color.optional() }))
     .mutation(async ({ input }) => {
       const s = await getSettings();
@@ -119,14 +119,14 @@ export const gamesRouter = router({
     }),
 
   /** Games as one PGN text in chess.com's format, newest first. A mutation only because a long id list does not fit in a URL. */
-  exportPgn: publicProcedure.input(z.object({ ids: z.array(z.string()).min(1) })).mutation(async ({ ctx, input }) => {
+  exportPgn: procedure.input(z.object({ ids: z.array(z.string()).min(1) })).mutation(async ({ ctx, input }) => {
     const want = new Set(input.ids);
     const rows = (await ctx.db.select().from(games).orderBy(desc(games.playedAt))).filter((g) => want.has(g.id));
     return { pgn: rows.map(exportGame).join("\n\n"), count: rows.length };
   }),
 
   /** A game played inside the app. Also logs the "game played" activity. */
-  save: publicProcedure
+  save: procedure
     .input(z.object({ pgn: z.string().min(1).max(200_000), myColor: color, speed: z.string().max(20).default("casual"), source: z.literal("stockshushi").default("stockshushi") }))
     .mutation(async ({ ctx, input }) => {
       let g: ParsedGame;
@@ -138,7 +138,7 @@ export const gamesRouter = router({
     }),
 
   /** Stores the review and turns my own bad moves into drills. Safe to call again: drill progress is kept. */
-  saveReview: publicProcedure.input(z.object({ id: z.string(), review: reviewSchema })).mutation(async ({ ctx, input }) => {
+  saveReview: procedure.input(z.object({ id: z.string(), review: reviewSchema })).mutation(async ({ ctx, input }) => {
     const [g] = await ctx.db.select({ myColor: games.myColor, reviewedAt: games.reviewedAt }).from(games).where(eq(games.id, input.id));
     if (!g) throw new TRPCError({ code: "NOT_FOUND", message: "This game is not here. It may have been removed." });
     const mine = input.review.moves.filter((m) => m.color === g.myColor && m.bestUci && m.bestUci !== m.uci && (m.cls === "mistake" || m.cls === "blunder" || m.cls === "miss"));
@@ -154,7 +154,7 @@ export const gamesRouter = router({
     return { mistakes: mine.length };
   }),
 
-  remove: publicProcedure.input(z.object({ ids: z.array(z.string()).min(1) })).mutation(async ({ ctx, input }) => {
+  remove: procedure.input(z.object({ ids: z.array(z.string()).min(1) })).mutation(async ({ ctx, input }) => {
     await ctx.db.delete(mistakes).where(inArray(mistakes.gameId, input.ids));
     await ctx.db.delete(games).where(inArray(games.id, input.ids));
   }),

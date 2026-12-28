@@ -8,15 +8,15 @@ const CC = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "2026.12.20"]\n[Roun
 
 describe("PGN export", () => {
   it("writes a game played here the way chess.com does, and reads it back", () => {
-    const pgn = toPgn(mate, outcome(mate, replay(mate))!, 'Pa"rv', 1250, new Date(Date.UTC(2026, 11, 28, 9, 5, 7)));
+    const pgn = toPgn(mate, outcome(mate, replay(mate))!, 'Sa"m', 1250, new Date(Date.UTC(2026, 11, 28, 9, 5, 7)));
     const row = { ...gameFromPgn(parseGame(pgn), "white"), source: "stockshushi" } as Parameters<typeof exportGame>[0];
     const out = exportGame(row);
-    expect(out.split("\n").slice(0, 7)).toEqual(['[Event "Casual game"]', '[Site "StockShushi"]', '[Date "2026.12.28"]', '[Round "-"]', '[White "Parv"]', '[Black "Shushi"]', '[Result "0-1"]']);
+    expect(out.split("\n").slice(0, 7)).toEqual(['[Event "Casual game"]', '[Site "StockShushi"]', '[Date "2026.12.28"]', '[Round "-"]', '[White "Sam"]', '[Black "Shushi"]', '[Result "0-1"]']);
     expect(out).toContain('[UTCTime "09:05:07"]');
     expect(out).toContain('[Termination "Shushi won by checkmate"]');
     expect(out.trimEnd().split("\n").at(-1)).toBe("1. f3 e5 2. g4 Qh4# 0-1");
     const back = gameFromPgn(parseGame(out), "white");
-    expect(back).toMatchObject({ white: "Parv", black: "Shushi", whiteElo: 1250, blackElo: 1200, result: "0-1", playedAt: Date.UTC(2026, 11, 28, 9, 5, 7) });
+    expect(back).toMatchObject({ white: "Sam", black: "Shushi", whiteElo: 1250, blackElo: 1200, result: "0-1", playedAt: Date.UTC(2026, 11, 28, 9, 5, 7) });
   });
   it("keeps a chess.com game as it was, clocks and link included", () => {
     const row = gameFromPgn(parseGame(CC), "white") as Parameters<typeof exportGame>[0];

@@ -8,7 +8,7 @@ export interface PgnInfo {
 const two = (n: number) => String(n).padStart(2, "0");
 const safe = (s: string) => s.replace(/["\\\n\r]/g, "");
 
-/** chess.com's wording: "Parv won by checkmate", "Game drawn by stalemate". */
+/** chess.com's wording: "Sam won by checkmate", "Game drawn by stalemate". */
 export function termination(i: Pick<PgnInfo, "white" | "black" | "result" | "reason">): string {
   const r = i.reason?.trim() ?? "";
   if (/ won |^game drawn/i.test(r)) return r;

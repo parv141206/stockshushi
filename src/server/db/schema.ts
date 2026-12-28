@@ -135,6 +135,12 @@ export const streakRuns = sqliteTable("streak_runs", {
   at: integer("at").notNull(),
 });
 
+/** The one user. Login tables are left out of backups on purpose. */
+export const account = sqliteTable("account", { id: integer("id").primaryKey(), username: text("username").notNull(), /** scrypt, "salt.key" */ hash: text("hash").notNull() });
+/** `id` is the SHA-256 of the cookie, so a leaked table does not let anyone in. */
+export const sessions = sqliteTable("sessions", { id: text("id").primaryKey(), expires: integer("expires").notNull() });
+export const loginAttempts = sqliteTable("login_attempts", { who: text("who").primaryKey(), tries: integer("tries").notNull(), until: integer("until").notNull(), at: integer("at").notNull() });
+
 /** Append-only log; streaks, daily goals, XP and the stats page are all computed from this. */
 export const activity = sqliteTable(
   "activity",

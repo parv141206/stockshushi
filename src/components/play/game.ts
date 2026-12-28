@@ -2,7 +2,7 @@ import { Chess, DEFAULT_POSITION, validateFen } from "chess.js";
 import { chesscomPgn } from "@/lib/chess/pgn-file";
 import type { Arrow, Color } from "@/lib/chess/types";
 
-export const MIN_ELO = 800, MAX_ELO = 2000;
+export const MIN_ELO = 400, MAX_ELO = 2000;
 export const START = DEFAULT_POSITION;
 /** The opponent is always our host. The Maia network picks the moves. */
 export const BOT = "Shushi";

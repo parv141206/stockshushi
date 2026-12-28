@@ -10,7 +10,8 @@
     "start": "next start --hostname 127.0.0.1 --port 3456",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "setup": "tsx scripts/setup.ts"
+    "setup": "tsx scripts/setup.ts",
+    "account": "tsx scripts/account.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.0",

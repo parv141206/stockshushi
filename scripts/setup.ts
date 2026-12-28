@@ -5,7 +5,11 @@
 import { buildBook, FULL_GAMES, importNames, QUICK_GAMES } from "./build-book";
 import { importPuzzles } from "./import-puzzles";
 import { builtSize } from "./ref-db";
+import { fetchReference } from "./fetch-reference";
 import { setupEngine } from "./setup-engine";
+
+/** The finished file from the releases page fills all three tables at once. --build makes them from the raw exports instead. */
+if (!process.argv.includes("--build") && !process.argv.includes("--quick")) await fetchReference().catch((e: Error) => console.log(`${e.message}. Building it here instead.`));
 
 const games = process.argv.includes("--quick") ? QUICK_GAMES : FULL_GAMES;
 const steps: { title: string; done: () => boolean; run: () => unknown }[] = [

@@ -71,6 +71,7 @@ button:disabled { cursor: default; }
 .shushi-board square.sq-good { background: color-mix(in srgb, #57b45f 62%, transparent); }
 .shushi-board square.sq-bad { background: color-mix(in srgb, #e5533d 60%, transparent); }
 .shushi-board square.sq-hint { background: color-mix(in srgb, #4aa3ff 55%, transparent); animation: sq-pulse 1.1s ease-in-out infinite; }
+.shushi-board square.sq-pre { background: color-mix(in srgb, #f0503c 55%, transparent); }
 .shushi-board square.sq-own-red { background: color-mix(in srgb, #eb5a46 80%, transparent); }
 .shushi-board square.sq-own-orange { background: color-mix(in srgb, #ffaa00 80%, transparent); }
 .shushi-board square.sq-own-green { background: color-mix(in srgb, #8fc24a 80%, transparent); }

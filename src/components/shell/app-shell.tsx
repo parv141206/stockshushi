@@ -1,5 +1,5 @@
 "use client";
-import { Flame, PanelLeft, Search, Zap } from "lucide-react";
+import { Flame, LogOut, PanelLeft, Search, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +14,7 @@ import { NAV, SETTINGS_NAV, type NavItem } from "./nav";
 const SLOT = "context-sidebar-slot";
 const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 
-export function AppShell({ initialSettings, children }: { initialSettings: Settings; children: React.ReactNode }) {
+export function AppShell({ initialSettings, canLogOut, children }: { initialSettings: Settings; canLogOut?: boolean; children: React.ReactNode }) {
   const seeded = useRef(false);
   if (!seeded.current) { seeded.current = true; useSettings.setState(initialSettings); }
   const path = usePathname();
@@ -72,6 +72,11 @@ export function AppShell({ initialSettings, children }: { initialSettings: Setti
             <span className="inline-flex items-center gap-1 tabular-nums" title="XP today / daily goal"><Zap className="size-4 text-warn" fill="currentColor" />{sum?.todayXp ?? 0}{!collapsed && <span className="text-ink3 font-medium">/ {sum?.dailyXp ?? 60}</span>}</span>
           </div>
           {row(SETTINGS_NAV)}
+          {canLogOut && (
+            <button type="button" aria-label="Log out" title={collapsed ? "Log out" : undefined} onClick={() => void fetch("/api/auth", { method: "DELETE" }).then(() => location.assign("/"))} className={cn("h-9 flex items-center gap-3 rounded-xl text-sm text-ink2 hover:bg-bg", collapsed ? "justify-center" : "px-3")}>
+              <LogOut className="size-[18px]" />{!collapsed && "Log out"}
+            </button>
+          )}
           <button type="button" onClick={toggle} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} className={cn("h-9 flex items-center gap-3 rounded-xl text-sm text-ink2 hover:bg-bg", collapsed ? "justify-center" : "px-3")}>
             <PanelLeft className="size-[18px]" />{!collapsed && "Collapse"}
           </button>

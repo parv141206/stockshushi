@@ -18,7 +18,7 @@ type Api = Awaited<ReturnType<typeof connect>>;
 async function connect() {
   const { caller } = await import("@/server/api/root");
   const { createContext } = await import("@/server/api/trpc");
-  return caller(await createContext()).openings;
+  return caller(await createContext(true)).openings;
 }
 let api: Api;
 beforeAll(async () => { api = await connect(); });

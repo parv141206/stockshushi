@@ -24,7 +24,16 @@ pnpm run setup   # downloads engines, puzzles and the opening book, only needed 
 pnpm dev
 ```
 
-Then open http://localhost:3456. Setup downloads about 311 MB of puzzles and builds an opening book from real games, which can take an hour. `pnpm run setup --quick` builds a smaller book in a few minutes. You can run it again if it was interrupted.
+Then open http://localhost:3456. Setup downloads about 90 MB. `pnpm run setup --build` makes the puzzle and book files from the raw Lichess exports instead, which can take an hour.
+
+## Put it online
+
+On your own computer there is no login. Online there always is one, for a single account that only you can create.
+
+1. Import the repo in Vercel and connect a [Turso](https://vercel.com/marketplace/tursocloud) database to the project. It provides `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
+2. Set `APP_TZ` to your timezone, for example `Asia/Kolkata`, so a day ends when yours does.
+3. Deploy. The build fetches the engines and puzzles and creates the tables.
+4. Create your account: `vercel env pull .env.cloud.local --environment production`, then `pnpm account --cloud`. Run it again to change the password.
 
 ## How it works
 

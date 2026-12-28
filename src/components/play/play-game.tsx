@@ -3,6 +3,7 @@ import { Flag, FlipVertical2, Lightbulb, Plus, Undo2 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Board, type Arrow } from "@/components/board/board";
+import { legalPremove, withPremoves } from "@/components/board/premove";
 import { ShushiSays } from "@/components/mascot/shushi";
 import { Button, buttonClass, Card, LinkButton, Segmented } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -30,6 +31,8 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
   const [failed, setFailed] = useState("");
   const [retry, setRetry] = useState(0);
   const [dialog, setDialog] = useState(!g.savedId);
+  /** Moves queued while Shushi thinks. */
+  const [queue, setQueue] = useState<string[]>([]);
   const [askResign, setAskResign] = useState(false);
   /** Ply being looked at; null = the live position. */
   const [view, setView] = useState<number | null>(null);
@@ -47,6 +50,19 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
     setHint([]); setView(null);
     update((x) => ({ ...x, moves: [...x.moves, uci], alert: null }));
   };
+
+  // My turn with moves waiting: play the first if it is legal now, otherwise drop them all.
+  useEffect(() => {
+    if (!queue.length) return;
+    if (end || g.alert) return setQueue([]);
+    if (!myTurn) return;
+    const t = setTimeout(() => {
+      const uci = legalPremove(fen, queue[0]!);
+      setQueue(uci ? queue.slice(1) : []);
+      if (uci) push(uci, sanOf(uci));
+    }, 120);
+    return () => clearTimeout(t);
+  }, [queue, myTurn, fen, end, g.alert]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // After my move: the coach looks first (if on), then Maia answers.
   useEffect(() => {
@@ -119,7 +135,7 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
     return () => window.removeEventListener("keydown", h);
   }, [at, n]);
 
-  const back = () => { setHint([]); setView(null); setFailed(""); update(takeback); };
+  const back = () => { setHint([]); setQueue([]); setView(null); setFailed(""); update(takeback); };
   const askHint = async () => {
     setHinting(true);
     try {
@@ -146,6 +162,11 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
       </div>
     );
   };
+  const live = view === null;
+  const canQueue = live && !end && !g.alert && (!myTurn || queue.length > 0);
+  const marks: Record<string, "bad" | "pre"> = {};
+  if (live) for (const u of queue) { marks[u.slice(0, 2)] = "pre"; marks[u.slice(2, 4)] = "pre"; }
+  if (g.alert && live) marks[g.moves.at(-1)!.slice(2, 4)] = "bad";
   const first = g.startFen.split(" ")[1] === "b" ? 1 : 0;
   const number = Number(g.startFen.split(" ")[5] ?? 1);
   const rows = Array.from({ length: Math.ceil((n + first) / 2) }, (_, r) => ({ no: number + r, plies: [r * 2 - first, r * 2 + 1 - first] }));
@@ -154,9 +175,12 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
     <div className="h-full min-h-0 mx-auto max-w-[1280px] px-6 py-4 flex justify-center gap-7">
       <div className="w-[min(calc(100vh-108px),calc(100vw-660px))] shrink-0 flex flex-col justify-center">
         {strip(facing !== g.color)}
-        <Board fen={shownFen} orientation={facing} movable={myTurn && view === null ? g.color : "none"} lastMove={at ? g.moves[at - 1] : null} arrows={view !== null ? [] : g.alert ? (g.alert.arrows ?? []) : hint}
-          marks={g.alert && view === null ? { [g.moves.at(-1)!.slice(2, 4)]: "bad" } : undefined}
-          onMove={(uci) => push(uci, sanOf(uci))} />
+        {/* A right click takes the queued moves back, before it can draw anything. */}
+        <div onMouseDownCapture={(e) => { if (e.button === 2 && queue.length) { e.preventDefault(); e.stopPropagation(); setQueue([]); } }}>
+        <Board fen={live ? withPremoves(shownFen, queue) : shownFen} orientation={facing} movable={live && (myTurn || canQueue) ? g.color : "none"} premove={canQueue ? g.color : undefined} lastMove={at ? g.moves[at - 1] : null} arrows={view !== null ? [] : g.alert ? (g.alert.arrows ?? []) : hint}
+          marks={marks}
+          onMove={(uci) => (canQueue ? setQueue((q) => [...q, uci]) : push(uci, sanOf(uci)))} />
+        </div>
         {strip(facing === g.color)}
       </div>
 

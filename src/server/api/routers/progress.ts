@@ -4,10 +4,11 @@ import { lessonBySlug } from "@/content/middlegames";
 import { COURSES } from "@/content/openings";
 import { toSteps } from "@/lib/chess/course-tree";
 import { activity, games, mistakes, openingCards, puzzleAttempts } from "@/server/db/schema";
-import { dayKey, logActivity } from "@/server/activity";
+import { logActivity } from "@/server/activity";
+import { addDays, dayKey, mondayOf, startOfDay } from "@/server/day";
 import { backupSchema, exportAll, importAll } from "@/server/backup";
 import { getSettings } from "@/server/settings";
-import { publicProcedure, router } from "../trpc";
+import { procedure, router } from "../trpc";
 
 const DAY = 86_400_000;
 /** Lichess tags that describe length, phase or result rather than an idea to practise. */
@@ -15,19 +16,16 @@ const NOT_IDEAS = new Set("short long veryLong oneMove opening middlegame endgam
 
 export const progressRouter = router({
   /** Shown in the shell on every page: streak, today's XP and what is due. */
-  summary: publicProcedure.query(async ({ ctx }) => {
+  summary: procedure.query(async ({ ctx }) => {
     const s = await getSettings();
     const days = await ctx.db
       .select({ day: activity.day, xp: sql<number>`sum(${activity.xp})`, n: sql<number>`count(*)` })
       .from(activity)
       .groupBy(activity.day);
     const byDay = new Map(days.map((d) => [d.day, d]));
-    // Walk calendar days from noon so a daylight-saving change cannot skip or repeat one.
-    const noon = new Date();
-    noon.setHours(12, 0, 0, 0);
     const today = dayKey();
     let streak = byDay.has(today) ? 1 : 0;
-    for (let i = 1; byDay.has(dayKey(noon.getTime() - i * DAY)); i++) streak++;
+    for (let i = 1; byDay.has(addDays(today, -i)); i++) streak++;
     const now = Date.now();
     const due = async (t: typeof openingCards | typeof mistakes) =>
       (await ctx.db.select({ n: sql<number>`count(*)` }).from(t).where(lte(t.due, now)))[0]?.n ?? 0;
@@ -42,7 +40,7 @@ export const progressRouter = router({
   }),
 
   /** Raw daily totals per kind for charts. */
-  history: publicProcedure.query(({ ctx }) =>
+  history: procedure.query(({ ctx }) =>
     ctx.db
       .select({
         day: activity.day,
@@ -58,9 +56,9 @@ export const progressRouter = router({
   ),
 
   /** Everything the Today page needs to tick off the daily plan. */
-  today: publicProcedure.query(async ({ ctx }) => {
+  today: procedure.query(async ({ ctx }) => {
     const now = Date.now();
-    const midnight = new Date().setHours(0, 0, 0, 0);
+    const midnight = startOfDay();
     // Cards answered today come back within minutes while they are being learned. They must not reopen a finished step.
     const drills = async (t: typeof openingCards | typeof mistakes) => {
       const [r] = await ctx.db.select({
@@ -76,15 +74,13 @@ export const progressRouter = router({
     }).from(activity).where(eq(activity.day, dayKey()));
     const days = await ctx.db.select({ day: activity.day, xp: sql<number>`sum(${activity.xp})` }).from(activity).groupBy(activity.day).orderBy(asc(activity.day));
     const byDay = new Map(days.map((d) => [d.day, d.xp]));
-    const monday = new Date();
-    monday.setHours(12, 0, 0, 0);
-    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    const monday = mondayOf(dayKey());
     return {
       reviews: await drills(openingCards),
       mistakes: await drills(mistakes),
       ...n!,
       week: Array.from({ length: 7 }, (_, i) => {
-        const day = dayKey(monday.getTime() + i * DAY);
+        const day = addDays(monday, i);
         return { day, active: byDay.has(day), xp: byDay.get(day) ?? 0 };
       }),
       today: dayKey(),
@@ -92,7 +88,7 @@ export const progressRouter = router({
     };
   }),
 
-  stats: publicProcedure.query(async ({ ctx }) => {
+  stats: procedure.query(async ({ ctx }) => {
     const attempts = await ctx.db
       .select({ at: puzzleAttempts.at, rating: puzzleAttempts.ratingAfter, themes: puzzleAttempts.themes, correct: puzzleAttempts.correct })
       .from(puzzleAttempts).orderBy(asc(puzzleAttempts.at));
@@ -116,7 +112,7 @@ export const progressRouter = router({
     };
   }),
 
-  middlegames: publicProcedure.query(async ({ ctx }) => {
+  middlegames: procedure.query(async ({ ctx }) => {
     const rows = await ctx.db.selectDistinct({ ref: activity.ref }).from(activity).where(and(eq(activity.kind, "middlegame"), like(activity.ref, "lesson|%")));
     const { activeCourses } = await getSettings();
     const plans = COURSES.filter((c) => activeCourses.includes(c.slug)).flatMap((c) => {
@@ -127,16 +123,16 @@ export const progressRouter = router({
     return { lessonsDone: rows.map((r) => r.ref!.split("|")[1]!), plans };
   }),
   /** One judged move in a plan quiz or a lesson. */
-  middlegameMove: publicProcedure.input(z.object({ ref: z.string().max(80), correct: z.boolean() })).mutation(({ input }) =>
+  middlegameMove: procedure.input(z.object({ ref: z.string().max(80), correct: z.boolean() })).mutation(({ input }) =>
     logActivity({ kind: "middlegame", xp: input.correct ? 3 : 1, correct: input.correct, ref: input.ref })),
   /** Pays once a day per lesson. */
-  finishLesson: publicProcedure.input(z.object({ slug: z.string().refine((s) => !!lessonBySlug(s), "There is no lesson by that name.") })).mutation(async ({ ctx, input }) => {
+  finishLesson: procedure.input(z.object({ slug: z.string().refine((s) => !!lessonBySlug(s), "There is no lesson by that name.") })).mutation(async ({ ctx, input }) => {
     const ref = `lesson|${input.slug}`;
     const [seen] = await ctx.db.select({ id: activity.id }).from(activity).where(and(eq(activity.ref, ref), eq(activity.day, dayKey()))).limit(1);
     if (!seen) await logActivity({ kind: "middlegame", xp: 10, ref });
   }),
 
-  backup: publicProcedure.mutation(() => exportAll()),
+  backup: procedure.mutation(() => exportAll()),
   /** Replaces all progress and settings with the backup, or changes nothing if any part of it is broken. */
-  restore: publicProcedure.input(backupSchema).mutation(({ input }) => importAll(input)),
+  restore: procedure.input(backupSchema).mutation(({ input }) => importAll(input)),
 });
