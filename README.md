@@ -7,10 +7,11 @@ A cozy chess trainer that runs on your own computer. It teaches you openings fro
 ## What it does
 
 - **Openings.** Courses laid out as a path. You learn a line, then spaced repetition brings each position back just before you forget it.
-- **Puzzles.** Taken from the Lichess database and matched to your rating.
+- **Puzzles.** Taken from the Lichess database and matched to your rating. Set the starting point yourself or let ten puzzles find it. Streak mode gets harder until you miss.
 - **Middlegames.** The plans that follow from your openings, plus short lessons on the ideas that decide club games.
-- **Play.** Games against Maia, a network trained to move like people of a given rating. An optional coach speaks up when you blunder.
-- **Games.** Import from chess.com, Lichess or a PGN file. Every move gets a label, a better option and a reason.
+- **Play.** Games against Shushi, who moves like people of a given rating (the Maia network picks the moves). An optional coach speaks up when you blunder and draws the reason on the board.
+- **Games.** Import from chess.com, Lichess or a PGN file, and export in chess.com's PGN format. Every move gets a label, a better option and a reason.
+- **Drawing.** Right-drag for an arrow, right-click for a square, with Shift, Ctrl or Alt for other colours. A left click clears it.
 - **My mistakes.** Bad moves from your games come back as drills.
 
 ## Setup

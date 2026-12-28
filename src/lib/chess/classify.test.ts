@@ -62,43 +62,57 @@ describe("explain", () => {
   it("names an undefended piece the reply wins", () => {
     const fen = "3qk3/pppp1ppp/8/8/8/5N2/PPPP1PPP/4K3 w - - 0 1";
     const after = "3qk3/pppp1ppp/8/6N1/8/8/PPPP1PPP/4K3 b - - 1 1";
-    const text = explain({ fenBefore: fen, playedUci: "f3g5", before: result(fen, [-500, "f3d4 d7d6"]), after: result(after, [-900, "d8g5 d2d3"]), cls: "blunder" });
+    const text = explain({ fenBefore: fen, playedUci: "f3g5", before: result(fen, [-500, "f3d4 d7d6"]), after: result(after, [-900, "d8g5 d2d3"]), cls: "blunder" }).text;
     expect(text).toBe("Your knight on g5 has no protection there. Qxg5 wins it. The engine prefers Nd4, keeping about -5.0.");
-    expect(explain({ fenBefore: fen, playedUci: "f3g5", before: result(fen, [-500, "f3d4 d7d6"]), after: result(after, [-900, "d8g5 d2d3"]), cls: "blunder", player: "black" })).toMatch(/^Their knight/);
+    expect(explain({ fenBefore: fen, playedUci: "f3g5", before: result(fen, [-500, "f3d4 d7d6"]), after: result(after, [-900, "d8g5 d2d3"]), cls: "blunder", player: "black" }).text).toMatch(/^Their knight/);
   });
   it("a capture with check", () => {
     const fen = "rnb1kb1r/ppqppppp/2p2n2/8/8/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1";
     const after = "rnb1kb1r/ppqppppp/2p2n2/4N3/8/8/PPPP1PPP/RNBQKB1R b KQkq - 1 1";
-    const text = explainBadMove(fen, "f3e5", result(fen, [0, "f1e2 d7d6"]), result(after, [-300, "c7e5 f1e2"]));
+    const text = explainBadMove(fen, "f3e5", result(fen, [0, "f1e2 d7d6"]), result(after, [-300, "c7e5 f1e2"])).text;
     expect(text).toBe("Your knight on e5 has no protection there. Qxe5+ wins it.");
   });
   it("names a fork, and a piece a quiet reply picks up a move later", () => {
     const fen = "rnbqkb1r/pp1p1ppp/5n2/8/8/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 1";
     const after = "rnbqkb1r/pp1p1ppp/5n2/4N3/8/8/PPP2PPP/RNBQKB1R b KQkq - 1 1";
-    const text = explainBadMove(fen, "f3e5", result(fen, [30, "b1c3 d7d6"]), result(after, [-250, "d8a5 b1c3 a5e5 f1e2"]));
+    const text = explainBadMove(fen, "f3e5", result(fen, [30, "b1c3 d7d6"]), result(after, [-250, "d8a5 b1c3 a5e5 f1e2"])).text;
     expect(text).toBe("This allows Qa5+, forking your king on e1 and knight on e5.");
     const a3 = "rnbqkb1r/pp1p1ppp/5n2/4N3/8/P7/1PP2PPP/RNBQKB1R b KQkq - 0 1";
-    const quiet = explainBadMove("rnbqkb1r/pp1p1ppp/5n2/4N3/8/8/PPP2PPP/RNBQKB1R w KQkq - 0 1", "a2a3", result("rnbqkb1r/pp1p1ppp/5n2/4N3/8/8/PPP2PPP/RNBQKB1R w KQkq - 0 1", [30, "e5f3 d7d5"]), result(a3, [-250, "d7d6 b1c3 d6e5 f1e2"]));
+    const quiet = explainBadMove("rnbqkb1r/pp1p1ppp/5n2/4N3/8/8/PPP2PPP/RNBQKB1R w KQkq - 0 1", "a2a3", result("rnbqkb1r/pp1p1ppp/5n2/4N3/8/8/PPP2PPP/RNBQKB1R w KQkq - 0 1", [30, "e5f3 d7d5"]), result(a3, [-250, "d7d6 b1c3 d6e5 f1e2"])).text;
     expect(quiet).toBe("This lets d6 win your knight on e5.");
+  });
+  it("a recapture is a trade, and the fork behind it is the real reason", () => {
+    const fen = "3rr1k1/ppp2ppp/2nq4/3p4/3Pn1b1/2NQ1NP1/PPP1BPP1/R3R1K1 w - - 9 14";
+    const after = "3rr1k1/ppp2ppp/2nq4/3p4/3PN1b1/3Q1NP1/PPP1BPP1/R3R1K1 b - - 0 14";
+    const e = explainBadMove(fen, "c3e4", result(fen, [-35, "a2a3 e8e7 e2f1 d8e8"]), result(after, [-441, "d5e4 d3b3 e4f3 e2c4 g4h5 g2f3 a7a6"]));
+    expect(e.text).toBe("dxe4 takes back, so the knights are just traded. But now the pawn is forking your queen on d3 and knight on f3.");
+    expect(e.arrows).toEqual([{ from: "d5", to: "e4", color: "red" }, { from: "e4", to: "d3", color: "yellow" }, { from: "e4", to: "f3", color: "yellow" }]);
+  });
+  it("walks past a fair trade to the pawn that lost its guard", () => {
+    const fen = "r3r1k1/ppp2ppp/2nq1n2/3p4/3P2b1/5NP1/PPP1BPP1/RN1QR1K1 w - - 5 12";
+    const after = "r3r1k1/ppp2ppp/2nq1n2/3p4/3P2b1/6P1/PPP1BPPN/RN1QR1K1 b - - 6 12";
+    const e = explainBadMove(fen, "f3h2", result(fen, [-15, "b1d2 e8e6 c2c3 a8e8"]), result(after, [-290, "g4e2 e1e2 e8e2 d1e2 c6d4 e2d2 c7c5 c2c3 d4c6"]));
+    expect(e.text).toBe("This allows Bxe2. After the trades, Nxd4 wins your pawn on d4, which your knight was guarding from f3.");
+    expect(e.arrows.map((a) => a.from + a.to)).toEqual(["g4e2", "c6d4"]);
   });
   it("mate allowed and mate missed", () => {
     const f = "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2";
     const after = "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2";
-    expect(explainBadMove(f, "g2g4", result(f, [-50, "e2e4"]), result(after, [{ mate: -1 }, "d8h4"]))).toBe("This allows Qh4, which is checkmate.");
+    expect(explainBadMove(f, "g2g4", result(f, [-50, "e2e4"]), result(after, [{ mate: -1 }, "d8h4"])).text).toBe("This allows Qh4, which is checkmate.");
     const m = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1";
     const mAfter = "6k1/5ppp/8/8/8/8/5PPP/1R4K1 b - - 1 1";
     const args = [m, "a1b1", result(m, [{ mate: 1 }, "a1a8"]), result(mAfter, [500, "g7g6"])] as const;
-    expect(explainBadMove(...args)).toBe("There is a mate in 1 here. Look for forcing moves.");
-    expect(explain({ fenBefore: m, playedUci: "a1b1", before: args[2], after: args[3], cls: "inaccuracy" })).toBe("There was mate in 1 with Ra8#.");
+    expect(explainBadMove(...args).text).toBe("There is a mate in 1 here. Look for forcing moves.");
+    expect(explain({ fenBefore: m, playedUci: "a1b1", before: args[2], after: args[3], cls: "inaccuracy" }).text).toBe("There was mate in 1 with Ra8#.");
   });
   it("does not call a defended piece hanging, and falls back to the engine line", () => {
     const fen = "rnb1kb1r/pp1ppppp/1qp2n2/8/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1";
     const after = "rnb1kb1r/pp1ppppp/1qp2n2/4N3/4P3/8/PPPP1PPP/RNBQKB1R b KQkq - 1 1";
-    const text = explain({ fenBefore: fen, playedUci: "f3e5", before: result(fen, [60, "b1c3 d7d5"]), after: result(after, [-60, "d7d6 e5f3"]), cls: "mistake" });
+    const text = explain({ fenBefore: fen, playedUci: "f3e5", before: result(fen, [60, "b1c3 d7d5"]), after: result(after, [-60, "d7d6 e5f3"]), cls: "mistake" }).text;
     expect(text).toBe("The engine prefers Nc3, keeping about +0.6.");
   });
   it("trainers never see the right move", () => {
-    const text = explainBadMove(START, "g2g4", result(START, [30, "e2e4 e7e5"]), result("rnbqkbnr/pppppppp/8/8/6P1/8/PPPPPP1P/RNBQKBNR b KQkq - 0 1", [-60, "d7d5 h2h3"]));
+    const text = explainBadMove(START, "g2g4", result(START, [30, "e2e4 e7e5"]), result("rnbqkbnr/pppppppp/8/8/6P1/8/PPPPPP1P/RNBQKBNR b KQkq - 0 1", [-60, "d7d5 h2h3"])).text;
     expect(text).toBe("The engine answers with d5, and the eval becomes -0.6.");
   });
 });

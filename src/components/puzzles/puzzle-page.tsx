@@ -1,25 +1,33 @@
 "use client";
-import { ChevronDown, RotateCcw, Sparkles } from "lucide-react";
+import { ChevronDown, Flame, RotateCcw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { api } from "@/lib/trpc";
 import { ContextSidebar } from "@/components/shell/app-shell";
+import { useSettings } from "@/lib/use-settings";
+import { PuzzleStreak } from "./puzzle-streak";
 import { PuzzleTrainer } from "./puzzle-trainer";
+import { RatingSetup } from "./rating-setup";
 import { THEME_GROUPS } from "./themes";
 
-export function PuzzlePage({ theme }: { theme?: string }) {
+export function PuzzlePage({ theme, streak }: { theme?: string; streak?: boolean }) {
+  const ready = useSettings((s) => s.puzzleSetup);
+  const [changing, setChanging] = useState(false);
   return (
     <>
-      <ThemeSidebar theme={theme} />
-      <PuzzleTrainer key={theme ?? "mix"} theme={theme} />
+      <ThemeSidebar theme={theme} streak={streak} />
+      {!ready || changing ? <RatingSetup first={!ready} onDone={() => setChanging(false)} />
+        : streak ? <PuzzleStreak />
+        : <PuzzleTrainer key={theme ?? "mix"} theme={theme} onChangeRating={() => setChanging(true)} />}
     </>
   );
 }
 
 const themeHref = (key?: string) => (key ? `/puzzles?theme=${encodeURIComponent(key)}` : "/puzzles");
 
-function ThemeSidebar({ theme }: { theme?: string }) {
+function ThemeSidebar({ theme, streak }: { theme?: string; streak?: boolean }) {
+  const best = api.puzzles.streaks.useQuery().data?.best?.score;
   const { data } = api.puzzles.stats.useQuery();
   const home = THEME_GROUPS.find((g) => g.themes.some(([k]) => k === theme))?.title;
   const [open, setOpen] = useState<Record<string, boolean>>({ Tactics: true });
@@ -28,8 +36,8 @@ function ThemeSidebar({ theme }: { theme?: string }) {
   useEffect(() => { active.current?.scrollIntoView({ block: "nearest" }); }, [theme, open]);
 
   const row = (key: string | undefined, label: React.ReactNode, end?: React.ReactNode) => (
-    <Link key={key ?? "mix"} ref={key === theme ? active : undefined} href={themeHref(key)} aria-current={key === theme ? "page" : undefined}
-      className={cn("h-8 px-3 flex items-center gap-2 rounded-xl text-sm transition-colors", key === theme ? "bg-accent-soft text-ink font-semibold" : "text-ink2 hover:bg-bg hover:text-ink")}>
+    <Link key={key ?? "mix"} ref={key === theme ? active : undefined} href={themeHref(key)} aria-current={!streak && key === theme ? "page" : undefined}
+      className={cn("h-8 px-3 flex items-center gap-2 rounded-xl text-sm transition-colors", !streak && key === theme ? "bg-accent-soft text-ink font-semibold" : "text-ink2 hover:bg-bg hover:text-ink")}>
       <span className="truncate flex items-center gap-2">{label}</span>
       <span className="ml-auto text-xs tabular-nums text-ink3">{end}</span>
     </Link>
@@ -37,6 +45,9 @@ function ThemeSidebar({ theme }: { theme?: string }) {
   return (
     <ContextSidebar title="Puzzles" width={208}>
       {row(undefined, <><Sparkles className="size-4 text-accent" />Smart mix</>)}
+      <Link href="/puzzles/streak" aria-current={streak ? "page" : undefined} className={cn("h-8 px-3 flex items-center gap-2 rounded-xl text-sm transition-colors", streak ? "bg-accent-soft text-ink font-semibold" : "text-ink2 hover:bg-bg hover:text-ink")}>
+        <Flame className="size-4 text-accent" />Streak{!!best && <span className="ml-auto text-xs tabular-nums text-ink3">best {best}</span>}
+      </Link>
       {!!data?.missed && row("missed", <><RotateCcw className="size-4 text-accent" />Missed puzzles</>, data.missed)}
       {THEME_GROUPS.map((g) => (
         <section key={g.title} className="mt-3">

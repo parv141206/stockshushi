@@ -56,6 +56,7 @@ export function SettingsPage() {
 
         <Section id="training" title="Training">
           <Row label="My level" hint="Your chess.com rating, roughly. Opponents and opening replies are matched to it."><div className="w-96"><Range label="My level" min={400} max={2400} step={50} value={s.elo} onCommit={(elo) => save({ elo })} /></div></Row>
+          <Row label="Puzzle rating" hint="Moves with every puzzle. Set it by hand if they feel too easy or too hard."><div className="w-96"><Range label="Puzzle rating" min={400} max={2800} step={25} value={s.puzzleRating} onCommit={(puzzleRating) => save({ puzzleRating, puzzleSetup: true, placement: 0 })} /></div></Row>
           <Row label="Daily goal" hint="A puzzle is 5 XP, a finished unit 15, a game 15."><div className="w-96"><Range label="Daily goal" min={10} max={200} step={10} value={s.dailyXp} format={(v) => `${v} XP`} onCommit={(dailyXp) => save({ dailyXp })} /></div></Row>
           <Row label="Engine depth" hint="Deeper is more exact and slower. 14 is plenty below 2000."><div className="w-96"><Range label="Engine depth" min={8} max={24} step={1} value={s.engineDepth} onCommit={(engineDepth) => save({ engineDepth })} /></div></Row>
         </Section>

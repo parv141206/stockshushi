@@ -31,5 +31,5 @@ export async function judgeMove(q: { fen: string; uci: string; bestUci: string |
   const before = await analyse(q.fen, opts);
   const after = await analyse(played.fen, opts);
   const ok = winPercentFor(resultScore(before), me) - winPercentFor(resultScore(after), me) <= TIE;
-  return { ...base, ok, why: ok ? "" : explainBadMove(q.fen, q.uci, before, after) };
+  return { ...base, ok, why: ok ? "" : explainBadMove(q.fen, q.uci, before, after).text };
 }

@@ -1,8 +1,11 @@
 import { Chess, DEFAULT_POSITION, validateFen } from "chess.js";
-import type { Color } from "@/lib/chess/types";
+import { chesscomPgn } from "@/lib/chess/pgn-file";
+import type { Arrow, Color } from "@/lib/chess/types";
 
 export const MIN_ELO = 800, MAX_ELO = 2000;
 export const START = DEFAULT_POSITION;
+/** The opponent is always our host. The Maia network picks the moves. */
+export const BOT = "Shushi";
 const KEY = "stockshushi.play";
 
 /** The whole state of a game in progress. It is kept in localStorage, so a reload changes nothing. */
@@ -18,7 +21,7 @@ export interface GameState {
   resigned: boolean;
   /** Number of plies the coach has already looked at or been told to let go. */
   checked: number;
-  alert: { text: string } | null;
+  alert: { text: string; arrows?: Arrow[] } | null;
   savedId: string | null;
 }
 
@@ -62,17 +65,11 @@ export function takeback(g: GameState): GameState {
 export const canTakeback = (g: GameState) => g.moves.length >= (turnOf(replay(g)) === g.color ? 2 : 1);
 
 export function toPgn(g: GameState, o: Outcome, name: string, myElo: number, date = new Date()): string {
-  const c = replay(g);
-  const me = name || "You", bot = `Maia ${g.elo}`;
-  const white = g.color === "white";
-  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, "0")).join(".");
-  const headers: Record<string, string> = {
-    Event: g.label ? `Practice: ${g.label}` : "Practice game", Site: "StockShushi", Date: day, Round: "-",
-    White: white ? me : bot, Black: white ? bot : me, Result: o.result, WhiteElo: String(white ? myElo : g.elo), BlackElo: String(white ? g.elo : myElo), Termination: o.reason,
-  };
-  for (const [k, v] of Object.entries(headers)) c.setHeader(k, v.replace(/["\\]/g, ""));
-  if (g.startFen !== START) { c.setHeader("SetUp", "1"); c.setHeader("FEN", g.startFen); }
-  return c.pgn();
+  const me = name || "You", white = g.color === "white";
+  return chesscomPgn(replay(g), {
+    event: g.label ? `Practice: ${g.label}` : "Casual game", site: "StockShushi", white: white ? me : BOT, black: white ? BOT : me,
+    whiteElo: white ? myElo : g.elo, blackElo: white ? g.elo : myElo, result: o.result, reason: o.reason, at: date.getTime(),
+  });
 }
 
 export function loadGame(): GameState | null {

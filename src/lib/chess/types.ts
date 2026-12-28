@@ -50,6 +50,8 @@ export interface MoveReview {
   phase: "opening" | "middlegame" | "endgame";
   /** Plain-English reason built from verified board facts, never free-form guesses. */
   explanation: string;
+  /** Drawn on the board with the explanation. Missing in reviews saved before this existed. */
+  arrows?: Arrow[];
 }
 
 export interface GameReview {
@@ -103,3 +105,8 @@ export interface Course {
   resources: { title: string; url: string }[];
   units: CourseUnit[];
 }
+
+/** Without `to` it is a ring around the square. */
+export interface Arrow { from: string; to?: string; color?: "green" | "red" | "blue" | "yellow" }
+/** A sentence or two, and the arrows that show the same thing on the position after the move. */
+export interface Explanation { text: string; arrows: Arrow[] }

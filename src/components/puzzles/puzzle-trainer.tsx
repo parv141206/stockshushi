@@ -1,7 +1,7 @@
 "use client";
 import confetti from "canvas-confetti";
 import { Chess } from "chess.js";
-import { ArrowRight, Compass, ExternalLink, Flame, Lightbulb, RefreshCw } from "lucide-react";
+import { ArrowRight, Compass, ExternalLink, Flame, Lightbulb, Pencil, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Board, type Arrow } from "@/components/board/board";
@@ -23,11 +23,13 @@ const uciMove = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), 
 const PRAISE = ["Nice one!", "Clean!", "You saw it!", "Tasty move.", "Sharp eyes!", "That is the one."];
 const name = (c: Color) => (c === "white" ? "White" : "Black");
 
-export function PuzzleTrainer({ theme }: { theme?: string }) {
+export function PuzzleTrainer({ theme, onChangeRating }: { theme?: string; onChangeRating: () => void }) {
   const utils = api.useUtils();
   const stats = api.puzzles.stats.useQuery();
   const attempt = api.puzzles.attempt.useMutation();
   const rating = useSettings((s) => s.puzzleRating);
+  const placement = useSettings((s) => s.placement);
+  const [placed, setPlaced] = useState(false);
   const pieces = useSettings((s) => s.pieces);
 
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
@@ -45,7 +47,7 @@ export function PuzzleTrainer({ theme }: { theme?: string }) {
   const [praise, setPraise] = useState("");
 
   /** What is true about the current puzzle but never drawn directly. */
-  const run = useRef({ reported: false, started: 0, hinted: false, token: 0 });
+  const run = useRef({ id: "", reported: false, started: 0, hinted: false, token: 0 });
   const timers = useRef<number[]>([]);
   const thinking = useRef<AbortController | null>(null);
   const upcoming = useRef<Promise<Puzzle | null> | null>(null);
@@ -60,20 +62,21 @@ export function PuzzleTrainer({ theme }: { theme?: string }) {
     setPhase("loading");
     let p: Puzzle | null;
     try {
-      p = await (upcoming.current ?? fetchNext([])).catch(() => fetchNext([]));
+      p = await (upcoming.current ?? fetchNext(run.current.id ? [run.current.id] : [])).catch(() => fetchNext([]));
     } catch {
       if (token === run.current.token) setPhase("error");
       return;
     }
     if (token !== run.current.token) return;
     upcoming.current = null;
-    setWrong(null); setMarks({}); setHint(0); setDelta(null); setMissed(false); setLast(null); setPuzzle(p);
+    setWrong(null); setMarks({}); setHint(0); setDelta(null); setMissed(false); setPlaced(false); setLast(null); setPuzzle(p);
     if (!p) return setPhase("none");
-    run.current = { reported: false, started: 0, hinted: false, token };
+    run.current = { id: p.id, reported: false, started: 0, hinted: false, token };
     setFen(p.fen);
     setPhase("watch");
-    upcoming.current = fetchNext([p.id]);
-    upcoming.current.catch(() => undefined);
+    // During placement the next puzzle depends on this result, so it is not fetched ahead.
+    upcoming.current = useSettings.getState().placement > 0 ? null : fetchNext([p.id]);
+    upcoming.current?.catch(() => undefined);
     later(550, () => {
       const c = new Chess(p.fen);
       const m = c.move(uciMove(p.moves[0]!));
@@ -101,7 +104,8 @@ export function PuzzleTrainer({ theme }: { theme?: string }) {
     if (correct && (streak + 1) % 5 === 0) void confetti({ particleCount: 70, spread: 70, origin: { x: 0.8, y: 0.6 }, disableForReducedMotion: true });
     attempt.mutate({ id: puzzle.id, correct, usedHint: run.current.hinted, ms: Date.now() - run.current.started }, {
       onSuccess: (r) => {
-        useSettings.setState({ puzzleRating: r.rating });
+        if (useSettings.getState().placement > 0 && r.placement === 0) { setPlaced(true); void confetti({ particleCount: 90, spread: 75, origin: { x: 0.8, y: 0.6 }, disableForReducedMotion: true }); }
+        useSettings.setState({ puzzleRating: r.rating, placement: r.placement });
         if (token === run.current.token) setDelta(r.delta);
         void utils.puzzles.stats.invalidate();
         void utils.progress.summary.invalidate();
@@ -208,7 +212,8 @@ export function PuzzleTrainer({ theme }: { theme?: string }) {
   const arrows: Arrow[] = phase === "solve" && hint === 2 && want ? [{ from: want.slice(0, 2), to: want.slice(2, 4), color: "blue" }] : [];
   const hinted: Record<string, "good" | "bad" | "hint"> = phase === "solve" && hint > 0 && want ? { [want.slice(0, 2)]: "hint", ...marks } : marks;
   const says: [Mood, React.ReactNode] =
-    phase === "solved" ? (missed ? ["happy", "There it is. This one will come back later so it sticks."] : ["cheer", `${praise}${streak > 1 ? ` That is ${streak} in a row.` : ""}`])
+    over && placed ? ["cheer", <>Found it. You start at <b>{rating}</b>, and from here it moves in small steps.</>]
+    : phase === "solved" ? (missed ? ["happy", "There it is. This one will come back later so it sticks."] : ["cheer", `${praise}${streak > 1 ? ` That is ${streak} in a row.` : ""}`])
     : phase === "shown" ? ["happy", "That was the idea. You will see this one again."]
     : wrong ? ["sad", wrong]
     : hint === 1 ? ["think", "Look at this piece. What can it do?"]
@@ -233,8 +238,8 @@ export function PuzzleTrainer({ theme }: { theme?: string }) {
 
         <div className="rounded-3xl border border-line bg-raised shadow-soft px-5 py-4 flex items-center">
           <div>
-            <div className="text-xs font-semibold text-ink3">Your puzzle rating</div>
-            <div className="font-display font-black text-3xl tabular-nums leading-tight">{rating}</div>
+            <div className="text-xs font-semibold text-ink3">{placement > 0 ? `Finding your level, ${placement} to go` : "Your puzzle rating"}</div>
+            <button type="button" title="Change my puzzle rating" onClick={onChangeRating} className="group flex items-center gap-2 font-display font-black text-3xl tabular-nums leading-tight">{rating}<Pencil className="size-4 text-ink3 opacity-60 group-hover:opacity-100 group-hover:text-accent" /></button>
           </div>
           {delta !== null && <Chip tone={delta >= 0 ? "good" : "bad"} className="ml-auto text-sm h-7 tabular-nums">{delta >= 0 ? `+${delta}` : delta}</Chip>}
         </div>

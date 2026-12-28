@@ -9,6 +9,8 @@ import { logActivity } from "@/server/activity";
 import { lineName } from "@/server/book";
 import { db } from "@/server/db";
 import { games, mistakes } from "@/server/db/schema";
+import { BOT } from "@/components/play/game";
+import { exportGame } from "@/server/games/export";
 import { detectColor, gameFromPgn, parseGame, splitPgn, type NewGame, type ParsedGame } from "@/server/games/pgn";
 import { openingCheck } from "@/server/games/opening-check";
 import { fetchChesscom, fetchLichess, monthOf } from "@/server/games/sources";
@@ -107,7 +109,7 @@ export const gamesRouter = router({
         let g: ParsedGame;
         try { g = parseGame(text); } catch (e) { bad++; firstError ??= (e as Error).message; continue; }
         const white = g.headers.White ?? "?", black = g.headers.Black ?? "?";
-        const side = detectColor(white, black, names) ?? input.myColor;
+        const side = detectColor(white, black, names) ?? (g.headers.Site === "StockShushi" && (white === BOT) !== (black === BOT) ? (white === BOT ? "black" : "white") : input.myColor);
         if (!side) { ask.push({ white, black }); continue; }
         const row = gameFromPgn(g, side);
         if (await alreadyHere(row)) known++; else ready.push(row);
@@ -115,6 +117,13 @@ export const gamesRouter = router({
       const added = await insertNew(ready);
       return { added, known: known + ready.length - added, bad, firstError, ask, id: added === 1 ? ready[0]!.id : null };
     }),
+
+  /** Games as one PGN text in chess.com's format, newest first. A mutation only because a long id list does not fit in a URL. */
+  exportPgn: publicProcedure.input(z.object({ ids: z.array(z.string()).min(1) })).mutation(async ({ ctx, input }) => {
+    const want = new Set(input.ids);
+    const rows = (await ctx.db.select().from(games).orderBy(desc(games.playedAt))).filter((g) => want.has(g.id));
+    return { pgn: rows.map(exportGame).join("\n\n"), count: rows.length };
+  }),
 
   /** A game played inside the app. Also logs the "game played" activity. */
   save: publicProcedure

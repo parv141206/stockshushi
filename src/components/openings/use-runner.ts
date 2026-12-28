@@ -241,9 +241,10 @@ export function useRunner({ plan, replies, positions, surpriseOn, onAnswer, onFi
       }
       score(0, uci);
       play("error");
-      setText(explainBadMove(step.before, uci, v.before, v.after));
+      const why = explainBadMove(step.before, uci, v.before, v.after);
       const answer = v.after.lines[0]?.pv[0];
-      setRefute(answer ? [arrow(answer, "red")] : []);
+      setText(why.text);
+      setRefute(why.arrows.length ? why.arrows : answer ? [arrow(answer, "red")] : []);
       setMisses((n) => n + 1);
       setPhase("wrong");
     } catch {
@@ -274,7 +275,8 @@ export function useRunner({ plan, replies, positions, surpriseOn, onAnswer, onFi
       }
       play("error");
       const reply = v.after.lines[0]?.pv[0];
-      setSide({ ...result, phase: "bad", text: explainBadMove(side.fen, uci, v.before, v.after), arrows: reply ? [arrow(reply, "red")] : [] });
+      const why = explainBadMove(side.fen, uci, v.before, v.after);
+      setSide({ ...result, phase: "bad", text: why.text, arrows: why.arrows.length ? why.arrows : reply ? [arrow(reply, "red")] : [] });
     } catch {
       if (t === token.current) setSide({ ...side, phase: "error", played: null, text: "Stockfish did not answer, so I cannot judge this one." });
     }

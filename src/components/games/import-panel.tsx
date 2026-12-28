@@ -52,7 +52,7 @@ export function ImportPanel() {
         <input aria-label={`Your ${site} username`} placeholder="Username" className={cn(inputClass, "flex-1 w-0 min-w-20 max-w-60")} value={draft ?? saved} maxLength={60} spellCheck={false} autoComplete="off" onChange={(e) => setDraft(e.target.value)} />
         <Button type="submit" disabled={!name || sync.isPending}><RefreshCw className={cn("size-4", sync.isPending && "animate-spin")} />{sync.isPending ? "Fetching..." : "Get my games"}</Button>
         <Button variant="ghost" disabled={!saved || name !== saved || sync.isPending || cursors[source] === null} onClick={() => run(true)}><History className="size-4" />Older games</Button>
-        <Button variant="ghost" className="ml-auto" aria-expanded={pasting} onClick={() => setPasting((p) => !p)}><ClipboardPaste className="size-4" />Paste PGN</Button>
+        <Button variant="ghost" className="ml-auto" aria-expanded={pasting} onClick={() => setPasting((p) => !p)}><ClipboardPaste className="size-4" />Import PGN</Button>
       </form>
       {note && <p role="status" className={cn("mt-3 text-sm", note.bad ? "text-bad" : "text-ink2")}>{note.text}</p>}
       {pasting && <PastePgn onDone={(text) => { setPasting(false); setNote({ text }); }} />}
@@ -90,7 +90,7 @@ function PastePgn({ onDone }: { onDone: (text: string) => void }) {
   return (
     <div className="mt-4 border-t border-line pt-4">
       <textarea aria-label="PGN" autoFocus value={text} onChange={(e) => { setText(e.target.value); setAsk(null); setError(null); setSoFar(0); }} spellCheck={false}
-        placeholder={"Paste one game or many here.\n\n1. e4 c6 2. d4 d5 ..."} className="h-36 w-full resize-none rounded-xl border border-line bg-panel p-3 font-mono text-sm placeholder:text-ink3 focus:border-accent focus:outline-none" />
+        placeholder={"Paste one game or many here, from chess.com or anywhere else.\n\n1. e4 c6 2. d4 d5 ..."} className="h-36 w-full resize-none rounded-xl border border-line bg-panel p-3 font-mono text-sm placeholder:text-ink3 focus:border-accent focus:outline-none" />
       {ask ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="font-semibold">{one ? "Which side were you?" : "Which player are you?"}</span>

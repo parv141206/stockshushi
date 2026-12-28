@@ -50,13 +50,13 @@ export function PlaySetup({ fen, color, label, unfinished, onStart }: { fen?: st
         {problem && <p role="alert" className="text-bad font-semibold">{problem} You can start from the beginning instead.</p>}
         {unfinished && (
           <ShushiSays mood="wow" size={60}>
-            <div className="flex items-center gap-3 flex-wrap"><span className="flex-1 min-w-40">You have an unfinished game against Maia {unfinished.elo}. Starting a new one drops it.</span><Button size="sm" onClick={() => onStart(unfinished)}><RotateCcw className="size-4" />Go back to it</Button></div>
+            <div className="flex items-center gap-3 flex-wrap"><span className="flex-1 min-w-40">You have an unfinished game against Shushi ({unfinished.elo}). Starting a new one drops it.</span><Button size="sm" onClick={() => onStart(unfinished)}><RotateCcw className="size-4" />Go back to it</Button></div>
           </ShushiSays>
         )}
         <Card className="flex flex-col gap-5">
           <div>
             <h2 className="font-extrabold">Opponent rating</h2>
-            <p className="text-sm text-ink2 mb-1">Maia plays the moves people at this level play, mistakes included.</p>
+            <p className="text-sm text-ink2 mb-1">Shushi plays the moves people at this level play, mistakes included.</p>
             <Range label="Opponent rating" min={MIN_ELO} max={MAX_ELO} step={50} value={elo} onCommit={setElo} />
           </div>
           <div className="flex items-center gap-4"><h2 className="font-extrabold flex-1">Your colour</h2><Segmented<Side> label="Your colour" value={side} onChange={setSide} options={[{ value: "white", label: "White" }, { value: "random", label: "Surprise me" }, { value: "black", label: "Black" }]} /></div>

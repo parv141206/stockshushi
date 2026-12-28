@@ -19,10 +19,10 @@ Contracts: `src/lib/chess/types.ts`, `src/lib/engine/index.ts`, `src/server/db/s
 ## Shared API contracts between areas
 - `src/server/book.ts`: `bookMoves(fen, band): Promise<{ total, moves: { uci, san, white, draws, black, total, share }[] }>` sorted by share (0..1);
   `openingName(fen): Promise<{ eco, name } | null>`; both also at `api.book.moves({ fen, band? })` / `api.book.name({ fen })`. band defaults to `lichessBand(settings.elo)`.
-- URLs: `/openings`, `/openings/[slug]`, `/openings/[slug]/[unit]` (trainer), `/review` (due opening cards), `/puzzles?theme=<key>`, `/explorer?moves=<uci,uci>`,
+- URLs: `/openings`, `/openings/[slug]`, `/openings/[slug]/[unit]` (trainer), `/review` (due opening cards), `/puzzles?theme=<key>`, `/puzzles/streak`, `/explorer?moves=<uci,uci>`,
   `/play?fen=<fen>&color=white|black&label=<text>`, `/games/[id]?ply=<n>`, `/mistakes`.
 - Any finished exercise calls `logActivity` on the server, then the client invalidates `utils.progress.summary`.
-- XP guide: opening card 2, finished unit 15, puzzle 5 (miss 1), mistake fixed 4, game played 15, game reviewed 10.
+- XP guide: opening card 2, finished unit 15, puzzle 5 (miss 1, in a streak 3), mistake fixed 4, game played 15, game reviewed 10.
 
 ## UI rules
 - Feels like: calm Apple-like spacing, cozy colour, Duolingo-like friendliness (Shushi reacts, chunky buttons, stars, small celebrations). Not childish, not cluttered.

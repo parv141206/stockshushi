@@ -13,7 +13,7 @@ import { analyse, humanMove } from "@/lib/engine";
 import { play as playSound, playMove } from "@/lib/sound";
 import { api } from "@/lib/trpc";
 import { useSettings } from "@/lib/use-settings";
-import { canTakeback, newGame, otherSide, outcome, replay, takeback, toPgn, turnOf, type GameState } from "./game";
+import { BOT, canTakeback, newGame, otherSide, outcome, replay, takeback, toPgn, turnOf, type GameState } from "./game";
 
 /** Win% lost before the coach speaks up. */
 const BLUNDER = 10;
@@ -64,7 +64,7 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
           const uci = g.moves.at(-1)!;
           if (winLoss({ fenBefore: last.before, playedUci: uci, before, scoreAfter: resultScore(after) }) > BLUNDER) {
             playSound("error");
-            update((x) => ({ ...x, checked: n, alert: { text: explainBadMove(last.before, uci, before, after) } }));
+            update((x) => ({ ...x, checked: n, alert: explainBadMove(last.before, uci, before, after) }));
             return;
           }
           update((x) => ({ ...x, checked: n }));
@@ -138,11 +138,11 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
     return (
       <div className="h-9 flex items-center gap-2.5 text-sm">
         <span className={cn("size-3 rounded-full transition-colors", active ? "bg-accent" : "bg-line")} />
-        <span className="font-display font-extrabold text-base">{mine ? name || "You" : "Maia"}</span>
+        <span className="font-display font-extrabold text-base">{mine ? name || "You" : BOT}</span>
         <span className="text-ink2 tabular-nums">{mine ? myElo : g.elo}</span>
         {lead > 0 && <span className="font-bold text-ink2">+{lead}</span>}
         {!mine && status === "maia" && <span className="ml-auto text-ink2 animate-pulse">thinking...</span>}
-        {mine && status === "coach" && <span className="ml-auto text-ink2 animate-pulse">Shushi is checking...</span>}
+        {mine && status === "coach" && <span className="ml-auto text-ink2 animate-pulse">coach is checking...</span>}
       </div>
     );
   };
@@ -154,7 +154,7 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
     <div className="h-full min-h-0 mx-auto max-w-[1280px] px-6 py-4 flex justify-center gap-7">
       <div className="w-[min(calc(100vh-108px),calc(100vw-660px))] shrink-0 flex flex-col justify-center">
         {strip(facing !== g.color)}
-        <Board fen={shownFen} orientation={facing} movable={myTurn && view === null ? g.color : "none"} lastMove={at ? g.moves[at - 1] : null} arrows={view === null ? hint : []}
+        <Board fen={shownFen} orientation={facing} movable={myTurn && view === null ? g.color : "none"} lastMove={at ? g.moves[at - 1] : null} arrows={view !== null ? [] : g.alert ? (g.alert.arrows ?? []) : hint}
           marks={g.alert && view === null ? { [g.moves.at(-1)!.slice(2, 4)]: "bad" } : undefined}
           onMove={(uci) => push(uci, sanOf(uci))} />
         {strip(facing === g.color)}
@@ -175,7 +175,7 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
         {failed && !end && <div role="alert" className="rounded-2xl bg-bad-soft text-bad p-3 text-sm">The engine stopped. {failed}<Button size="sm" variant="secondary" className="mt-2" onClick={() => { setFailed(""); setRetry((r) => r + 1); }}>Try again</Button></div>}
 
         <Card className="flex-1 min-h-0 overflow-y-auto p-3">
-          {n === 0 ? <p className="p-2 text-ink2">{myTurn ? "Your move. Good luck!" : "Maia starts."}</p> : (
+          {n === 0 ? <p className="p-2 text-ink2">{myTurn ? "Your move. Good luck!" : "Shushi starts."}</p> : (
             <ol aria-label="Moves" className="grid grid-cols-[2.25rem_1fr_1fr] gap-y-0.5 text-sm tabular-nums">
               {rows.map((r) => (
                 <li key={r.no} className="contents">

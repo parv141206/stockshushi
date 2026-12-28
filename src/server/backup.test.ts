@@ -26,6 +26,9 @@ it("round-trips all progress and refuses a broken file without losing data", asy
 
   const { xp: _, ...noXp } = saved.tables.activity[0]!;
   expect(backupSchema.safeParse({ ...saved, tables: { ...saved.tables, activity: [noXp] } }).success).toBe(false);
+  // Files from before puzzle streaks existed still restore.
+  const { streakRuns: _gone, ...older } = saved.tables;
+  expect(backupSchema.parse({ ...saved, tables: older }).tables.streakRuns).toEqual([]);
   // Valid row by row, but the same id twice: the whole import must roll back.
   await expect(importAll({ ...saved, tables: { ...saved.tables, activity: [saved.tables.activity[0]!, saved.tables.activity[0]!] } })).rejects.toThrow();
   expect(await db.select().from(activity)).toHaveLength(1);

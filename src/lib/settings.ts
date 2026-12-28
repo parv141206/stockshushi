@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+/** Rating step for each placement puzzle, first to last. */
+export const PLACEMENT_K = [320, 260, 210, 170, 140, 115, 95, 75, 60, 45];
+const PLACEMENT_K_MAX = PLACEMENT_K.length;
+
 export const settingsSchema = z.object({
   name: z.string().max(40),
   chesscomUser: z.string().max(60),
@@ -8,6 +12,10 @@ export const settingsSchema = z.object({
   elo: z.number().int().min(400).max(2800),
   /** Internal puzzle rating, Lichess puzzle scale. */
   puzzleRating: z.number().int().min(400).max(3200),
+  /** The user has picked where puzzles start. */
+  puzzleSetup: z.boolean(),
+  /** Placement puzzles left. While it is above 0 the rating moves in big steps. */
+  placement: z.number().int().min(0).max(PLACEMENT_K_MAX),
   dailyXp: z.number().int().min(10).max(500),
   theme: z.string(),
   mode: z.enum(["light", "dark", "system"]),
@@ -28,6 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lichessUser: "",
   elo: 1300,
   puzzleRating: 1500,
+  puzzleSetup: false,
+  placement: 0,
   dailyXp: 60,
   theme: "sushi-bar",
   mode: "light",
@@ -38,6 +48,9 @@ export const DEFAULT_SETTINGS: Settings = {
   activeCourses: ["london", "caro-kann", "kings-indian"],
   onboarded: false,
 };
+
+/** Where puzzles start for a chess.com level. Our puzzles carry Lichess ratings, which run higher. */
+export const puzzleStart = (elo: number) => Math.max(600, Math.min(2600, Math.round((elo + (elo < 1600 ? 250 : elo < 2000 ? 150 : 75)) / 50) * 50));
 
 /** Lichess ratings run higher than chess.com ones around club level. Rough, but only used to pick a band. */
 export function lichessBand(elo: number) {

@@ -7,12 +7,12 @@ import * as schema from "@/server/db/schema";
 
 const TABLES = {
   settings: schema.settings, openingCards: schema.openingCards, unitProgress: schema.unitProgress, customLines: schema.customLines,
-  games: schema.games, mistakes: schema.mistakes, puzzleAttempts: schema.puzzleAttempts, activity: schema.activity,
+  games: schema.games, mistakes: schema.mistakes, puzzleAttempts: schema.puzzleAttempts, streakRuns: schema.streakRuns, activity: schema.activity,
 } satisfies Record<string, SQLiteTable>;
 type Name = keyof typeof TABLES;
 const names = Object.keys(TABLES) as Name[];
 
-/** Row checks come from the table definitions, so a new column needs no change here. Unknown keys are dropped. */
+/** `streakRuns` came later, so older backup files do not have it. Row checks come from the table definitions, so a new column needs no change here. Unknown keys are dropped. */
 function rowSchema(table: SQLiteTable) {
   return z.object(Object.fromEntries(Object.entries(getTableColumns(table)).map(([key, c]) => {
     const type: z.ZodType = c.dataType === "number" ? z.number() : c.dataType === "boolean" ? z.boolean() : c.dataType === "string" ? z.string() : z.unknown().refine((v) => v !== undefined && (v !== null || !c.notNull), "missing");
@@ -24,7 +24,7 @@ export const backupSchema = z.object({
   app: z.literal("stockshushi"),
   version: z.literal(1),
   exportedAt: z.number(),
-  tables: z.object(Object.fromEntries(names.map((n) => [n, z.array(rowSchema(TABLES[n]))])) as unknown as Record<Name, z.ZodType<Record<string, unknown>[]>>),
+  tables: z.object(Object.fromEntries(names.map((n) => [n, n === "streakRuns" ? z.array(rowSchema(TABLES[n])).default([]) : z.array(rowSchema(TABLES[n]))])) as unknown as Record<Name, z.ZodType<Record<string, unknown>[]>>),
 }).superRefine((b, ctx) => {
   const known = Object.fromEntries(b.tables.settings.map((r) => [String(r.key), r.value]));
   if (!settingsSchema.partial().safeParse(known).success) ctx.addIssue({ code: "custom", message: "The settings in this file are not valid." });

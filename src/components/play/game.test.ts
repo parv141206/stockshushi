@@ -29,7 +29,7 @@ it("writes a PGN that loads again, custom start included", () => {
   const c = new Chess();
   c.loadPgn(pgn);
   expect(c.fen()).toBe(replay(g).fen());
-  expect(c.getHeaders()).toMatchObject({ SetUp: "1", FEN: fen, White: "Maia 1300", Black: "Sam", Result: "1-0" });
+  expect(c.getHeaders()).toMatchObject({ SetUp: "1", FEN: fen, White: "Shushi", Black: "Sam", Result: "1-0" });
   expect(pgn.trim().endsWith("1-0")).toBe(true);
 });
 it("rejects positions that cannot be played", () => {

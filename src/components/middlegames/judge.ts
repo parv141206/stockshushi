@@ -2,7 +2,7 @@ import { Chess } from "chess.js";
 import { resultScore, sideToMove, winLoss } from "@/lib/chess/classify";
 import { explain, explainBadMove } from "@/lib/chess/explain";
 import { pvToSan } from "@/lib/chess/tactics";
-import type { Score } from "@/lib/chess/types";
+import type { Arrow, Score } from "@/lib/chess/types";
 import { analyse } from "@/lib/engine";
 
 /** A move this close to the best one counts as good. */
@@ -11,7 +11,7 @@ const CLOSE_CP = 50;
 /** Mate counts as a very large score, faster mates a little more. */
 const value = (s: Score, white: boolean) => (s.mate !== null ? Math.sign(s.mate) * (10_000 - Math.abs(s.mate)) : s.cp ?? 0) * (white ? 1 : -1);
 
-export interface Verdict { good: boolean; text: string; bestUci: string; bestSan: string; /** Other good moves, SAN. */ also: string[] }
+export interface Verdict { good: boolean; text: string; arrows: Arrow[]; bestUci: string; bestSan: string; /** Other good moves, SAN. */ also: string[] }
 
 export async function judgeMove(fen: string, uci: string, opts: { depth: number; signal?: AbortSignal }): Promise<Verdict> {
   const limit = { depth: opts.depth, movetimeMs: 3000, signal: opts.signal };
@@ -28,7 +28,7 @@ export async function judgeMove(fen: string, uci: string, opts: { depth: number;
   const close = before.lines.filter((l) => l.pv[0] !== uci && value(best, white) - value(l, white) <= CLOSE_CP).map((l) => pvToSan(fen, l.pv, 1)[0]!);
   return {
     good,
-    text: good ? explain({ fenBefore: fen, playedUci: uci, before, after, cls: best.pv[0] === uci ? "best" : "excellent" }) : explainBadMove(fen, uci, before, after),
+    ...(good ? explain({ fenBefore: fen, playedUci: uci, before, after, cls: best.pv[0] === uci ? "best" : "excellent" }) : explainBadMove(fen, uci, before, after)),
     bestUci: best.pv[0]!, bestSan: pvToSan(fen, best.pv, 1)[0]!, also: close,
   };
 }

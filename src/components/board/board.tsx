@@ -1,15 +1,15 @@
 "use client";
 import { Chessground } from "@lichess-org/chessground";
 import type { Api } from "@lichess-org/chessground/api";
-import type { DrawShape } from "@lichess-org/chessground/draw";
 import type { Key } from "@lichess-org/chessground/types";
 import { Chess, SQUARES } from "chess.js";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Drawings, useDrawing } from "./drawing";
 import { cn } from "@/lib/cn";
 import { useSettings } from "@/lib/use-settings";
-import type { Color } from "@/lib/chess/types";
+import type { Arrow, Color } from "@/lib/chess/types";
 
-export interface Arrow { from: string; to?: string; color?: "green" | "red" | "blue" | "yellow" }
+export type { Arrow };
 export interface BoardProps {
   fen: string;
   orientation?: Color;
@@ -24,13 +24,15 @@ export interface BoardProps {
   marks?: Record<string, "good" | "bad" | "hint">;
   /** Small round badge on a square, e.g. a move class in game review. */
   badge?: { square: string; node: React.ReactNode } | null;
+  /** Right-click arrows and squares. Off for thumbnails. */
+  drawable?: boolean;
   className?: string;
 }
 
 const PROMO = ["q", "n", "r", "b"] as const;
 const NAMES = { q: "Queen", n: "Knight", r: "Rook", b: "Bishop" };
 
-export function Board({ fen, orientation = "white", movable = "none", onMove, lastMove, arrows, marks, badge, className }: BoardProps) {
+export function Board({ fen, orientation = "white", movable = "none", onMove, lastMove, arrows, marks, badge, drawable = true, className }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const cg = useRef<Api | null>(null);
   const cb = useRef(onMove);
@@ -50,17 +52,24 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
   }, [fen]);
 
   useEffect(() => {
-    const api = Chessground(el.current!, { ranksPosition: "left", animation: { enabled: true, duration: 180 }, premovable: { enabled: false }, drawable: { enabled: true, defaultSnapToValidMove: true } });
+    const api = Chessground(el.current!, { ranksPosition: "left", animation: { enabled: true, duration: 180 }, premovable: { enabled: false }, drawable: { enabled: false } });
     cg.current = api;
     const ro = new ResizeObserver(() => api.redrawAll());
     ro.observe(el.current!);
     return () => { ro.disconnect(); api.destroy(); cg.current = null; };
   }, []);
 
+  const draw = useDrawing(fen, orientation);
+  /** Coloured squares go under the pieces, so the board itself paints them. */
+  const squares = useRef(new Map<Key, string>());
+  const drawn = useRef(draw.own);
+  drawn.current = draw.own;
   const lastKey = lastMove ?? "";
   const marksKey = JSON.stringify(marks ?? {});
   useEffect(() => {
     const custom = new Map<Key, string>(Object.entries(JSON.parse(marksKey) as Record<string, string>).map(([k, v]) => [k as Key, `sq-${v}`]));
+    squares.current = new Map(custom);
+    for (const x of drawn.current) if (!x.to) custom.set(x.from as Key, `sq-own-${x.ink}`);
     const viewOnly = movable === "none";
     const unlocked = cg.current?.state.viewOnly && !viewOnly;
     cg.current?.set({
@@ -86,11 +95,15 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
     // `nonce` forces a resync after every attempted move.
   }, [fen, orientation, movable, turn, dests, check, lastKey, marksKey, nonce]);
 
-  const arrowsKey = JSON.stringify(arrows ?? []);
+  // Only the square colours change here: a full `set` would interrupt a piece being dragged.
   useEffect(() => {
-    const shapes: DrawShape[] = (JSON.parse(arrowsKey) as Arrow[]).map((a) => ({ orig: a.from as Key, dest: a.to as Key | undefined, brush: a.color ?? "green" }));
-    cg.current?.setAutoShapes(shapes);
-  }, [arrowsKey]);
+    const api = cg.current;
+    if (!api) return;
+    const custom = new Map(squares.current);
+    for (const x of draw.own) if (!x.to) custom.set(x.from as Key, `sq-own-${x.ink}`);
+    api.state.highlight.custom = custom;
+    api.state.dom.redraw();
+  }, [draw.own]);
 
   const pos = (sq: string) => {
     const f = sq.charCodeAt(0) - 97, r = Number(sq[1]) - 1;
@@ -104,7 +117,10 @@ export function Board({ fen, orientation = "white", movable = "none", onMove, la
   return (
     <div className={cn("relative", className)}>
       <style>{css}</style>
-      <div className="shushi-board" data-fen={fen}><div ref={el} className="cg-wrap" /></div>
+      <div className="shushi-board" data-fen={fen} {...(drawable ? draw.handlers : {})}>
+        <div ref={el} className="cg-wrap" />
+        <Drawings orientation={orientation} own={draw.own} given={arrows ?? []} />
+      </div>
       {badge && (
         <div className="absolute z-10 pointer-events-none -translate-x-1/2 -translate-y-1/2" style={{ left: `${pos(badge.square).left + 11.6}%`, top: `${pos(badge.square).top + 1.4}%` }}>{badge.node}</div>
       )}

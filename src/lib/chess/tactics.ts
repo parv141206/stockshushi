@@ -231,6 +231,14 @@ export function material(fen: string, side: Side): number {
   return readBoard(fen).reduce((n, p) => n + (!p || p.type === "k" ? 0 : p.color === side ? VALUE[p.type] : -VALUE[p.type]), 0);
 }
 
+/** Material change for `side` at the end of a line, letting the side to move make its best simple capture first. */
+export function materialAtEnd(fen: string, pv: string[], side: Side, maxPlies = 10): number {
+  const g = new Chess(fen);
+  for (const uci of pv.slice(0, maxPlies)) play(g, uci);
+  const pending = bestCapture(readBoard(g.fen()), g.turn());
+  return material(g.fen(), side) - material(fen, side) + (g.turn() === side ? pending : -pending);
+}
+
 /**
  * Material `side` gains or loses along an engine line, read at the last calm moment (no check, no profitable capture
  * waiting), so a line cut off in the middle of a trade does not count as winning a piece. Null if it never calms down.

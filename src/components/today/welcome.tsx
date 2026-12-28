@@ -10,6 +10,7 @@ import { ThemeGallery } from "@/components/settings/theme-gallery";
 import { Button, inputClass, Segmented } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { play } from "@/lib/sound";
+import { puzzleStart } from "@/lib/settings";
 import { useSaveSettings } from "@/lib/use-save-settings";
 import { useSettings } from "@/lib/use-settings";
 
@@ -36,7 +37,7 @@ export function Welcome() {
     { mood: "think", say: <>Nice to meet you{hi}. Where did you leave off? A guess is fine, you can change it any time.</>,
       body: (
         <div className="flex flex-col gap-7">
-          <div><h2 className="font-extrabold mb-2">My chess.com level, roughly</h2><Range label="My level" min={400} max={2400} step={50} value={s.elo} onCommit={(elo) => save({ elo })} /></div>
+          <div><h2 className="font-extrabold mb-2">My chess.com level, roughly</h2><Range label="My level" min={400} max={2400} step={50} value={s.elo} onCommit={(elo) => save({ elo, puzzleRating: puzzleStart(elo) })} /></div>
           <div><h2 className="font-extrabold mb-3">How much per day?</h2>
             <div role="radiogroup" aria-label="Daily goal" className="grid grid-cols-3 gap-3">
               {GOALS.map((g) => (

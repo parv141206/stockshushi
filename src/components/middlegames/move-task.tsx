@@ -81,7 +81,7 @@ export function MoveTask({ fen, side, lastMove, idea, heading, busy, nextLabel, 
 
   const also = verdict?.also.filter((m) => !played || m !== after(played).san).slice(0, 2).join(", ");
   const isIdea = !!played && (played === ideaUci || !!idea?.best.includes(after(played).san));
-  const arrows: Arrow[] = !solved ? [] : idea && isIdea ? idea.arrows : idea && ideaUci ? [{ from: ideaUci.slice(0, 2), to: ideaUci.slice(2, 4), color: "blue" }] : [];
+  const arrows: Arrow[] = !solved ? (played && verdict ? verdict.arrows : []) : idea && isIdea ? idea.arrows : idea && ideaUci ? [{ from: ideaUci.slice(0, 2), to: ideaUci.slice(2, 4), color: "blue" }] : [];
   return (
     <div className="h-full min-h-0 mx-auto max-w-[1280px] px-6 py-5 flex justify-center gap-7 items-center">
       <Board className="w-[min(calc(100vh-60px),calc(100vw-690px),760px)] shrink-0" fen={played ? after(played).fen : fen} orientation={side} movable={ready && !played ? side : "none"} lastMove={played ?? lastMove} arrows={arrows}

@@ -1,7 +1,7 @@
 "use client";
 import type { inferRouterOutputs } from "@trpc/server";
 import { Chess } from "chess.js";
-import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ExternalLink, FlipVertical2, Play, RotateCcw, SkipForward, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ExternalLink, FlipVertical2, Play, RotateCcw, Share2, SkipForward, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board, type Arrow } from "@/components/board/board";
@@ -23,6 +23,7 @@ import { EvalGraph } from "./eval-graph";
 import { formatDate, moveNo, OUTCOME, outcomeOf, sourceName } from "./format";
 import { judgeMove, playUci } from "./judge";
 import { MoveList } from "./move-list";
+import { SharePgn } from "./share-pgn";
 import { startReviews, useRunner } from "./review-runner";
 import { ReviewSummary } from "./review-summary";
 import { useLiveEval } from "./use-live-eval";
@@ -62,6 +63,7 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
   const [side, setSide] = useState<Side | null>(null);
   const [retry, setRetry] = useState<Retry | null>(null);
   const [tab, setTab] = useState<"moves" | "summary" | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const judging = useRef<AbortController | null>(null);
   const remove = api.games.remove.useMutation({ onSuccess: () => { void utils.games.list.invalidate(); void utils.mistakes.invalidate(); void utils.progress.invalidate(); router.push("/games"); } });
@@ -145,7 +147,8 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
   const score: Score | null = side ? (live.result ? resultScore(live.result) : null) : retryMove ? retryMove.scoreBefore : ply > 0 ? (cur?.scoreAfter ?? null) : (moves[0]?.scoreBefore ?? null);
   const arrows: Arrow[] = side
     ? side.kind === "whatif" && liveLine?.pv[0] ? [{ from: liveLine.pv[0].slice(0, 2), to: liveLine.pv[0].slice(2, 4), color: "blue" }] : []
-    : !retry && cur && isBad(cur.cls) && cur.bestUci ? [{ from: cur.bestUci.slice(0, 2), to: cur.bestUci.slice(2, 4), color: "green" }] : [];
+    : retry ? []
+    : cur && isBad(cur.cls) && cur.bestUci ? [...(cur.arrows ?? []), { from: cur.bestUci.slice(0, 2), to: cur.bestUci.slice(2, 4), color: "green" }] : (cur?.arrows ?? []);
   const marks = retry?.uci && (retry.status === "right" || retry.status === "wrong") ? { [retry.uci.slice(2, 4)]: retry.status === "right" ? ("good" as const) : ("bad" as const) } : undefined;
   const badge = !side && !retry && cur ? { square: cur.uci.slice(2, 4), node: <ClassBadge cls={cur.cls} size={30} ring /> } : null;
 
@@ -246,12 +249,14 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
         <span className="text-sm text-ink2 truncate min-w-0">{[game.opening, formatDate(game.playedAt), game.speed, sourceName(game.source)].filter(Boolean).join(" · ")}</span>
         <div className="ml-auto flex items-center gap-1 shrink-0">
           {game.url && <a href={game.url} target="_blank" rel="noreferrer" aria-label="Open the original game" title="Open the original game" className="size-8 grid place-items-center rounded-xl text-ink2 hover:bg-accent-soft"><ExternalLink className="size-4" /></a>}
+          <Button size="sm" variant="ghost" className="px-2" aria-label="Export this game" title="Export PGN" onClick={() => setSharing(true)}><Share2 className="size-4" /></Button>
           {game.review && !running && <Button size="sm" variant="ghost" className="px-2" aria-label="Review again" title="Review again" onClick={() => { leave(); startReviews([game.id], utils, true); }}><RotateCcw className="size-4" /></Button>}
           {confirmRemove
             ? <><Button size="sm" variant="bad" disabled={remove.isPending} onClick={() => remove.mutate({ ids: [game.id] })}>Remove game and its drills</Button><Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)}>Keep</Button></>
             : <Button size="sm" variant="ghost" className="px-2" aria-label="Remove this game" title="Remove this game" onClick={() => setConfirmRemove(true)}><Trash2 className="size-4" /></Button>}
         </div>
       </header>
+      {sharing && <SharePgn game={game} fen={fen} onClose={() => setSharing(false)} />}
       <div className="flex-1 min-h-0 flex gap-5">
         <BoardStage top={strip(other)} bottom={strip(orientation)} bar={<EvalBar score={score} orientation={orientation} />}>
           <Board fen={fen} orientation={orientation} movable="both" onMove={onMove} lastMove={lastMove} arrows={arrows} marks={marks} badge={badge} />

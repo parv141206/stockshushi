@@ -60,6 +60,7 @@ export async function reviewGame({ pgn, depth = 14, isBook, player, onProgress, 
     const loss = winLoss(input);
     const best = before.lines[0];
     const bestLine = best ? pvToSan(m.before, best.pv) : [];
+    const { text: explanation, arrows } = explain({ fenBefore: m.before, playedUci: uci, before, after, cls, player, recapture: !!m.captured && !!history[i - 1]?.captured && history[i - 1]!.to === m.to });
     moves.push({
       ply: i + 1,
       san: m.san,
@@ -77,7 +78,8 @@ export async function reviewGame({ pgn, depth = 14, isBook, player, onProgress, 
       bestLine,
       accept: before.lines.filter((l) => winPercentFor(best!, color) - winPercentFor(l, color) <= 2).map((l) => l.pv[0]!),
       phase: phaseOf(m.before, i + 1),
-      explanation: explain({ fenBefore: m.before, playedUci: uci, before, after, cls, player, recapture: !!m.captured && !!history[i - 1]?.captured && history[i - 1]!.to === m.to }),
+      explanation,
+      arrows,
     });
     scores.push(scoreAfter);
     before = after;

@@ -1,6 +1,6 @@
 "use client";
 import type { inferRouterOutputs } from "@trpc/server";
-import { ChevronRight, Sparkles, X } from "lucide-react";
+import { ChevronRight, Download, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Shushi, ShushiSays } from "@/components/mascot/shushi";
@@ -11,6 +11,7 @@ import { api } from "@/lib/trpc";
 import type { AppRouter } from "@/server/api/root";
 import { formatDate, OUTCOME, outcomeOf, sourceName } from "./format";
 import { ImportPanel } from "./import-panel";
+import { download } from "./share-pgn";
 import { startReviews, stopReviews, useRunner } from "./review-runner";
 
 type Row = inferRouterOutputs<AppRouter>["games"]["list"][number];
@@ -32,6 +33,7 @@ export function GamesPage() {
   const [f, setF] = useState<Filters>(ALL);
   const [show, setShow] = useState(PAGE);
   const run = useRunner();
+  const out = api.games.exportPgn.useMutation({ onSuccess: (r) => download(`stockshushi-games-${new Date().toISOString().slice(0, 10)}.pgn`, r.pgn) });
   const rows = data?.filter((g) => matches(g, f)) ?? [];
   const waiting = data?.filter((g) => !g.reviewedAt && g.id !== run.id && !run.queue.includes(g.id)) ?? [];
   const speeds = [...new Set(data?.map((g) => g.speed).filter((s) => s !== null))];
@@ -39,7 +41,10 @@ export function GamesPage() {
 
   return (
     <Page title="Games" subtitle="Bring your games in. Shushi goes through them and turns mistakes into practice."
-      actions={!!waiting.length && <Button onClick={() => startReviews(waiting.map((g) => g.id), utils)}><Sparkles className="size-4" />Review all new ({waiting.length})</Button>}>
+      actions={<>
+        {!!rows.length && <Button variant="secondary" disabled={out.isPending} title="All games in the list below, as one PGN file" onClick={() => out.mutate({ ids: rows.map((g) => g.id) })}><Download className="size-4" />Export {rows.length} {rows.length === 1 ? "game" : "games"}</Button>}
+        {!!waiting.length && <Button onClick={() => startReviews(waiting.map((g) => g.id), utils)}><Sparkles className="size-4" />Review all new ({waiting.length})</Button>}
+      </>}>
       {!!data?.length && (
         <ContextSidebar title="Filter games" width={204}>
           {groups.map((g) => (
@@ -56,6 +61,7 @@ export function GamesPage() {
         </ContextSidebar>
       )}
       <ImportPanel />
+      {out.isError && <p role="alert" className="mt-3 text-sm text-bad">The export failed. {out.error.message}</p>}
       {run.id && <QueueCard rows={data ?? []} />}
       {isPending ? <div className="py-20 grid place-items-center"><Spinner label="Loading games" /></div>
         : error ? <div className="py-12 grid justify-items-center gap-4"><ShushiSays mood="sad">I could not load your games. {error.message}</ShushiSays><Button onClick={() => void refetch()}>Try again</Button></div>

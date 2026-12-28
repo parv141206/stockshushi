@@ -26,7 +26,7 @@ export function Middlegames() {
             <div className="flex flex-col gap-4">
               {data.plans.map((p) => (
                 <Card key={p.slug} className="flex gap-6">
-                  <Board className="w-[250px] shrink-0 self-start" fen={p.fen} orientation={p.side} lastMove={p.lastMove} />
+                  <Board drawable={false} className="w-[250px] shrink-0 self-start" fen={p.fen} orientation={p.side} lastMove={p.lastMove} />
                   <div className="flex-1 min-w-0 flex flex-col gap-3">
                     <h3 className="text-lg font-black">{p.name}</h3>
                     <ul className="flex flex-col gap-1.5">{p.plans.map((x) => <li key={x} className="flex gap-2.5"><Flag className="size-4 mt-1 shrink-0 text-accent" />{x}</li>)}</ul>

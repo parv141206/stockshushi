@@ -63,7 +63,7 @@ function CourseCard({ c }: { c: Item }) {
   return (
     <Card className="p-4 flex flex-col gap-3 transition-shadow hover:shadow-lift">
       <div className="flex gap-4">
-        <Link href={href} tabIndex={-1} aria-hidden className="w-[148px] shrink-0 [&_coords]:hidden! [&_*]:cursor-pointer"><Board fen={c.fen} orientation={c.side} /></Link>
+        <Link href={href} tabIndex={-1} aria-hidden className="w-[148px] shrink-0 [&_coords]:hidden! [&_*]:cursor-pointer"><Board drawable={false} fen={c.fen} orientation={c.side} /></Link>
         <div className="min-w-0 flex-1 flex flex-col">
           <h3 className="text-lg font-black leading-tight"><Link href={href} className="hover:text-accent">{c.name}</Link></h3>
           <p className="text-sm text-ink2 mt-1 line-clamp-2">{c.tagline}</p>

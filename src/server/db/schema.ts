@@ -126,6 +126,15 @@ export const puzzleAttempts = sqliteTable(
   (t) => [index("attempt_at").on(t.at), index("attempt_puzzle").on(t.puzzleId)],
 );
 
+/** Puzzle streak runs. Saved after every solve, so a closed tab does not lose a run. */
+export const streakRuns = sqliteTable("streak_runs", {
+  id: text("id").primaryKey(),
+  score: integer("score").notNull(),
+  /** Rating of the hardest puzzle solved. */
+  peak: integer("peak").notNull(),
+  at: integer("at").notNull(),
+});
+
 /** Append-only log; streaks, daily goals, XP and the stats page are all computed from this. */
 export const activity = sqliteTable(
   "activity",

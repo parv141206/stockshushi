@@ -14,7 +14,8 @@ function open() {
   const refClient = createClient({ url: `file:${path.join(dir, "reference.db")}` });
   const db = drizzle(client, { schema });
   const ref = drizzle(refClient, { schema: refSchema });
-  const ready = migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+  // `next build` loads this file in several workers at once. It must not touch the user's data; the server migrates when it starts.
+  const ready = process.env.NEXT_PHASE === "phase-production-build" ? Promise.resolve() : migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
   return { db, ref, ready };
 }
 
