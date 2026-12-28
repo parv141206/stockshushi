@@ -1,0 +1,11 @@
+node_modules
+.next
+data/raw
+data/*.db*
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+public/engine
+public/maia
+/shots

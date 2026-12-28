@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/inter";
+@import "@lichess-org/chessground/assets/chessground.base.css";
+
+/* Colours come from lib/themes.ts as CSS variables on <html>. Never hard-code a colour in a component:
+   use bg-bg / bg-panel / bg-raised, text-ink / ink2 / ink3, border-line, accent*, good / warn / bad. */
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Nunito Variable", "Inter Variable", ui-rounded, system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink2: var(--ink2);
+  --color-ink3: var(--ink3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / .04), 0 6px 20px -8px rgb(0 0 0 / .12);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / .05), 0 18px 40px -16px rgb(0 0 0 / .25);
+}
+
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  background: var(--bg); color: var(--ink); font-family: "Inter Variable", system-ui, sans-serif; font-size: 0.9375rem;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { font-family: "Nunito Variable", system-ui, sans-serif; letter-spacing: -0.01em; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+::selection { background: var(--accent-soft); }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+/* ---------- Board ---------- */
+.shushi-board { position: relative; width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-lift); touch-action: none; user-select: none; }
+.shushi-board .cg-wrap { width: 100%; height: 100%; }
+.shushi-board cg-board {
+  background-color: var(--board-light);
+  background-image: conic-gradient(var(--board-dark) 25%, transparent 0 50%, var(--board-dark) 0 75%, transparent 0);
+  background-size: 25% 25%;
+  /* The first square (top-left) must be light. */
+  background-position: 0 0;
+  background-repeat: repeat;
+}
+.shushi-board coords { font-family: "Nunito Variable", sans-serif; font-weight: 800; font-size: 11px; opacity: .75; }
+.shushi-board coords.ranks { left: 3px; top: 0; width: 12px; text-align: left; }
+.shushi-board coords.ranks coord { transform: none; padding-top: 3px; }
+.shushi-board coords.files { bottom: 1px; left: 0; text-align: right; padding-right: 3px; }
+.shushi-board coords.files coord { padding-right: 4px; }
+.shushi-board coord { text-transform: lowercase; }
+.shushi-board coord.coord-light { color: var(--board-light); }
+.shushi-board coord.coord-dark { color: var(--board-dark); }
+.shushi-board square.last-move { background: color-mix(in srgb, #ffd54a 48%, transparent); }
+.shushi-board square.selected { background: color-mix(in srgb, #ffd54a 68%, transparent); }
+.shushi-board square.check { background: radial-gradient(circle, #ff3b30cc 0%, #ff3b3066 50%, transparent 75%); }
+.shushi-board square.move-dest { background: radial-gradient(circle, rgb(0 0 0 / .22) 17%, transparent 18%); }
+.shushi-board square.oc.move-dest { background: radial-gradient(circle, transparent 60%, rgb(0 0 0 / .22) 61% 74%, transparent 75%); }
+.shushi-board square.move-dest:hover { background: rgb(0 0 0 / .14); }
+.shushi-board square.sq-good { background: color-mix(in srgb, #57b45f 62%, transparent); }
+.shushi-board square.sq-bad { background: color-mix(in srgb, #e5533d 60%, transparent); }
+.shushi-board square.sq-hint { background: color-mix(in srgb, #4aa3ff 55%, transparent); animation: sq-pulse 1.1s ease-in-out infinite; }
+@keyframes sq-pulse { 50% { opacity: .45; } }
+.shushi-board piece { background-size: cover; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
