@@ -65,8 +65,8 @@ export async function openingName(fen: string): Promise<{ eco: string; name: str
   return row ?? null;
 }
 
-/** Most specific name reached along a line of UCI moves from the start position. */
-export async function lineName(moves: string[]): Promise<{ eco: string; name: string } | null> {
+/** Every named position along a line of UCI moves from the start position, in order. */
+export async function lineNames(moves: string[]): Promise<{ ply: number; eco: string; name: string }[]> {
   const c = new Chess();
   const keys: string[] = [];
   try {
@@ -75,8 +75,13 @@ export async function lineName(moves: string[]): Promise<{ eco: string; name: st
       keys.push(epd(c.fen()));
     }
   } catch { /* stop at the first illegal move */ }
-  if (!keys.length) return null;
-  const rows = await orEmpty(ref.select().from(openingNames).where(inArray(openingNames.epd, keys)));
-  const best = rows.sort((a, b) => keys.lastIndexOf(b.epd) - keys.lastIndexOf(a.epd))[0];
-  return best ? { eco: best.eco, name: best.name } : null;
+  if (!keys.length) return [];
+  const rows = new Map((await orEmpty(ref.select().from(openingNames).where(inArray(openingNames.epd, keys)))).map((r) => [r.epd, r]));
+  return keys.flatMap((k, i) => { const r = rows.get(k); return r ? [{ ply: i + 1, eco: r.eco, name: r.name }] : []; });
+}
+
+/** Most specific name reached along a line of UCI moves from the start position. */
+export async function lineName(moves: string[]): Promise<{ eco: string; name: string } | null> {
+  const last = (await lineNames(moves)).at(-1);
+  return last ? { eco: last.eco, name: last.name } : null;
 }

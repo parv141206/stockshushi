@@ -15,6 +15,7 @@ import { lichessBand } from "@/lib/settings";
 import { playMove } from "@/lib/sound";
 import { api } from "@/lib/trpc";
 import { useSettings } from "@/lib/use-settings";
+import { BookRows } from "./book-rows";
 
 const BANDS = ["1000", "1200", "1400", "1600", "1800", "2000"] as const;
 type Band = (typeof BANDS)[number];
@@ -132,15 +133,7 @@ export function Explorer({ moves, fen }: { moves: string[]; fen?: string }) {
             {book.isPending ? <div className="h-full grid place-items-center"><Spinner label="Opening the book" /></div>
             : book.isError ? <div className="h-full grid place-items-center text-center text-ink2"><div>The book did not open.<Button size="sm" variant="secondary" className="mt-3 mx-auto flex" onClick={() => void book.refetch()}>Try again</Button></div></div>
             : !total ? <ShushiSays mood="think" size={56} className="p-2">{standard && !ply ? <>The book is empty. Run <code>pnpm run setup</code> to fill it with real games.</> : "Hardly anyone gets here. Trust Stockfish from now on."}</ShushiSays>
-            : book.data.moves.map((m) => (
-              <button key={m.uci} type="button" onClick={() => playUci(m.uci)} onMouseEnter={() => setHover(m.uci)} onMouseLeave={() => setHover(null)}
-                aria-label={`${m.san}, played ${pct(m.share)}, White wins ${pct(m.white / m.total)}, draws ${pct(m.draws / m.total)}, Black wins ${pct(m.black / m.total)}`}
-                className="w-full h-9 px-2 flex items-center gap-3 rounded-xl hover:bg-accent-soft text-sm">
-                <span className="w-12 shrink-0 text-left font-bold">{m.san}</span>
-                <span className="w-[104px] shrink-0 flex items-center gap-2"><span className="flex-1 h-2 rounded-full bg-line overflow-hidden"><span className="block h-full rounded-full bg-accent" style={{ width: `${m.share * 100}%` }} /></span><span className="w-9 text-right tabular-nums text-ink2">{pct(m.share)}</span></span>
-                <ResultBar white={m.white / m.total} draws={m.draws / m.total} black={m.black / m.total} />
-              </button>
-            ))}
+            : <BookRows moves={book.data.moves} onPlay={playUci} onHover={setHover} />}
           </div>
         </section>
 
@@ -172,8 +165,6 @@ export function Explorer({ moves, fen }: { moves: string[]; fen?: string }) {
   );
 }
 
-const pct = (x: number) => (x > 0 && x < 0.005 ? "<1%" : `${Math.round(x * 100)}%`);
-
 function pvText(fen: string, pv: string[]) {
   const [, turn, , , , no] = fen.split(" ");
   const offset = turn === "b" ? 1 : 0;
@@ -199,16 +190,6 @@ function useEngine(fen: string) {
   }, [fen, depth]);
   // Never show the last position's lines on this one.
   return state.fen === fen ? state : { result: null, failed: false };
-}
-
-/** White, draw and black share. The colours are the pieces' own, the same as in the eval bar. */
-function ResultBar({ white, draws, black }: { white: number; draws: number; black: number }) {
-  const part = (v: number, cls: string) => <span className={cn("h-full grid place-items-center text-[11px] font-semibold tabular-nums overflow-hidden", cls)} style={{ width: `${v * 100}%` }}>{v >= 0.17 ? pct(v) : ""}</span>;
-  return (
-    <span className="flex-1 h-5 flex rounded-md overflow-hidden border border-line">
-      {part(white, "bg-[#fbf8f2] text-[#3a3532]")}{part(draws, "bg-ink3")}{part(black, "bg-[#3a3532] text-[#fbf8f2]")}
-    </span>
-  );
 }
 
 function Icon({ label, ...p }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {

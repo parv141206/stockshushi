@@ -1,7 +1,8 @@
 "use client";
 import type { inferRouterOutputs } from "@trpc/server";
-import { Chess } from "chess.js";
-import { ArrowLeft, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ExternalLink, FlipVertical2, Play, RotateCcw, Share2, SkipForward, Trash2, Undo2 } from "lucide-react";
+import { keepPreviousData } from "@tanstack/react-query";
+import { Chess, DEFAULT_POSITION } from "chess.js";
+import { ArrowLeft, BookOpen, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ExternalLink, FlipVertical2, Play, RotateCcw, Share2, SkipForward, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board, type Arrow } from "@/components/board/board";
@@ -15,14 +16,17 @@ import type { Color, MoveReview, Score } from "@/lib/chess/types";
 import { cn } from "@/lib/cn";
 import { play, playMove } from "@/lib/sound";
 import { api } from "@/lib/trpc";
+import { useSaveSettings } from "@/lib/use-save-settings";
 import { useSettings } from "@/lib/use-settings";
 import type { AppRouter } from "@/server/api/root";
 import { BoardStage } from "./board-stage";
 import { ClassBadge, classOf, isBad, isDrill } from "./class-badge";
+import { EngineLines } from "./engine-lines";
 import { EvalGraph } from "./eval-graph";
 import { formatDate, moveNo, OUTCOME, outcomeOf, sourceName } from "./format";
 import { judgeMove, playUci } from "./judge";
 import { MoveList } from "./move-list";
+import { OpeningPanel } from "./opening-panel";
 import { SharePgn } from "./share-pgn";
 import { startReviews, useRunner } from "./review-runner";
 import { ReviewSummary } from "./review-summary";
@@ -62,7 +66,7 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
   const [flipped, setFlipped] = useState(false);
   const [side, setSide] = useState<Side | null>(null);
   const [retry, setRetry] = useState<Retry | null>(null);
-  const [tab, setTab] = useState<"moves" | "summary" | null>(null);
+  const [tab, setTab] = useState<"moves" | "opening" | "summary" | null>(null);
   const [sharing, setSharing] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const judging = useRef<AbortController | null>(null);
@@ -141,14 +145,32 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
   const sideAt = side && side.at > 0 ? side.moves[side.at - 1]! : null;
   const fen = side ? (sideAt?.fen ?? side.start) : retry ? (retry.fen ?? retryMove!.fenBefore) : ply > 0 ? line[ply - 1]!.fen : line[0]!.before;
   const lastMove = side ? sideAt?.uci : retry ? (retry.fen ? retry.uci : line[retry.ply - 2]?.uci) : line[ply - 1]?.uci;
-  const live = useLiveEval(side ? fen : null);
+  const lineCount = useSettings((s) => s.engineLines);
+  const save = useSaveSettings();
+  const [hover, setHover] = useState<string | null>(null);
+  // The review itself needs the processor, and lines would give the answer away while I look for a better move.
+  const linesOff = retry ? "Hidden while you look for the move." : running ? "The lines start when the review is done." : null;
+  const live = useLiveEval(side || (lineCount > 0 && !linesOff) ? fen : null, Math.max(1, lineCount));
   const liveLine = live.result?.lines[0];
+  useEffect(() => setHover(null), [fen]);
+
+  // The moves that led to the board, side line included, and the opening they make.
+  const path = useMemo(() => [...line.slice(0, side ? side.from : retry ? retry.ply - 1 : ply).map((m) => m.uci), ...(side ? side.moves.slice(0, side.at).map((m) => m.uci) : [])], [line, side, retry, ply]);
+  const standard = line[0]!.before === DEFAULT_POSITION;
+  const whole = useMemo(() => (side ? [...line.slice(0, side.from), ...side.moves] : line).slice(0, 40).map((m) => m.uci), [line, side]);
+  const names = api.book.lineNames.useQuery({ moves: whole }, { enabled: standard, placeholderData: keepPreviousData, staleTime: Infinity });
+  const opening = names.data?.filter((n) => n.ply <= path.length).at(-1) ?? null;
+  const before = names.data?.filter((n) => n.ply < path.length).at(-1) ?? null;
+  const newName = !side && opening && opening.ply === ply && opening.name !== before?.name ? opening.name : null;
 
   const score: Score | null = side ? (live.result ? resultScore(live.result) : null) : retryMove ? retryMove.scoreBefore : ply > 0 ? (cur?.scoreAfter ?? null) : (moves[0]?.scoreBefore ?? null);
-  const arrows: Arrow[] = side
+  // The live search looks deeper than the review did, so its number wins once it has caught up.
+  const shownScore = !side && !retry && live.result && live.result.depth > (game.review?.depth ?? 99) ? resultScore(live.result) : score;
+  const better = cur && cur.bestUci && cur.bestUci !== cur.uci && cur.cls !== "book" ? cur : null;
+  const arrows: Arrow[] = hover ? [{ from: hover.slice(0, 2), to: hover.slice(2, 4), color: "blue" }] : side
     ? side.kind === "whatif" && liveLine?.pv[0] ? [{ from: liveLine.pv[0].slice(0, 2), to: liveLine.pv[0].slice(2, 4), color: "blue" }] : []
     : retry ? []
-    : cur && isBad(cur.cls) && cur.bestUci ? [...(cur.arrows ?? []), { from: cur.bestUci.slice(0, 2), to: cur.bestUci.slice(2, 4), color: "green" }] : (cur?.arrows ?? []);
+    : better ? [...(cur!.arrows ?? []), { from: better.bestUci!.slice(0, 2), to: better.bestUci!.slice(2, 4), color: "green" }] : (cur?.arrows ?? []);
   const marks = retry?.uci && (retry.status === "right" || retry.status === "wrong") ? { [retry.uci.slice(2, 4)]: retry.status === "right" ? ("good" as const) : ("bad" as const) } : undefined;
   const badge = !side && !retry && cur ? { square: cur.uci.slice(2, 4), node: <ClassBadge cls={cur.cls} size={30} ring /> } : null;
 
@@ -171,6 +193,20 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
     playMove(m.san);
     const base: Side = side ?? { from: ply, start: fen, moves: [], at: 0, kind: "whatif", playing: false };
     setSide({ ...base, moves: [...base.moves.slice(0, base.at), m], at: base.at + 1, kind: "whatif", playing: false });
+  };
+
+  /** Plays engine moves from the board on, as a side line. */
+  const playLine = (ucis: string[]) => {
+    const base: Side = side ?? { from: ply, start: fen, moves: [], at: 0, kind: "whatif", playing: false };
+    const added: Side["moves"] = [];
+    for (const uci of ucis) {
+      const m = playUci(added.at(-1)?.fen ?? fen, uci);
+      if (!m) break;
+      added.push(m);
+    }
+    if (!added.length) return;
+    playMove(added.at(-1)!.san);
+    setSide({ ...base, moves: [...base.moves.slice(0, base.at), ...added], at: base.at + added.length, kind: "whatif", playing: false });
   };
 
   /* ---------- What Shushi says ---------- */
@@ -208,8 +244,9 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
   } else if (cur) {
     const c = classOf(cur.cls);
     mood = cur.cls === "blunder" || cur.cls === "mistake" ? (cur.color === me ? "sad" : "wow") : cur.cls === "miss" || cur.cls === "inaccuracy" ? "think" : cur.cls === "brilliant" || cur.cls === "great" ? "cheer" : "happy";
-    says = <><p className="flex items-center gap-2 font-bold"><ClassBadge cls={cur.cls} size={20} /><span>{cur.san} {c.says}</span><span className="ml-auto text-sm tabular-nums text-ink2">{formatScore(cur.scoreAfter)}</span></p><p className="mt-1 text-sm">{cur.explanation}{isBad(cur.cls) && cur.bestSan && !cur.explanation.includes(cur.bestSan) ? ` Best was ${cur.bestSan}.` : ""}</p></>;
+    says = <><p className="flex items-center gap-2 font-bold"><ClassBadge cls={cur.cls} size={20} /><span>{cur.san} {c.says}</span><span className="ml-auto text-sm tabular-nums text-ink2">{formatScore(shownScore ?? cur.scoreAfter)}</span></p><p className="mt-1 text-sm">{cur.explanation}{isBad(cur.cls) && cur.bestSan && !cur.explanation.includes(cur.bestSan) ? ` Best was ${cur.bestSan}.` : ""}{newName && ` This is the ${newName}.`}</p></>;
     if (cur.bestLine.length && isBad(cur.cls)) actions = <><Button size="sm" onClick={() => startRetry(cur)}>Find the better move</Button><Button size="sm" variant="secondary" onClick={() => showBest(cur)}><Play className="size-3.5" />Show best line</Button></>;
+    else if (better?.bestLine.length) actions = <Button size="sm" variant="secondary" onClick={() => showBest(better)}><Play className="size-3.5" />Show {better.bestSan} instead</Button>;
   } else if (failed) {
     mood = "sad";
     says = <>The review stopped. {failed}</>;
@@ -258,7 +295,7 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
       </header>
       {sharing && <SharePgn game={game} fen={fen} onClose={() => setSharing(false)} />}
       <div className="flex-1 min-h-0 flex gap-5">
-        <BoardStage top={strip(other)} bottom={strip(orientation)} bar={<EvalBar score={score} orientation={orientation} />}>
+        <BoardStage top={strip(other)} bottom={strip(orientation)} bar={<EvalBar score={shownScore} orientation={orientation} />}>
           <Board fen={fen} orientation={orientation} movable="both" onMove={onMove} lastMove={lastMove} arrows={arrows} marks={marks} badge={badge} />
         </BoardStage>
         <aside className="w-[380px] xl:w-[420px] shrink-0 min-h-0 flex flex-col gap-3" aria-label="Review">
@@ -269,9 +306,15 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
           {running && <div className="shrink-0 flex items-center gap-3 text-sm text-ink2"><Progress value={run.total ? run.done / run.total : 0} className="flex-1" label="Review progress" /><span className="tabular-nums">{run.done} of {run.total || "..."}</span></div>}
           <EvalGraph moves={moves} total={line.length} ply={side ? side.from : retry ? retry.ply - 1 : ply} me={me} onPick={go} />
           <div className="flex-1 min-h-0 flex flex-col rounded-3xl border border-line bg-raised shadow-soft overflow-hidden">
-            <div className="shrink-0 p-2 border-b border-line"><Segmented label="Panel" value={shownTab} onChange={setTab} options={[{ value: "moves", label: "Moves" }, { value: "summary", label: "Summary" }]} /></div>
+            <div className="shrink-0 p-2 border-b border-line"><Segmented label="Panel" value={shownTab} onChange={setTab} options={[{ value: "moves", label: "Moves" }, { value: "opening", label: "Opening" }, { value: "summary", label: "Summary" }]} /></div>
+            {shownTab === "moves" && <>
+              <EngineLines fen={fen} live={live} count={lineCount} onCount={(engineLines) => save({ engineLines })} note={linesOff} onPlay={playLine} onHover={setHover} />
+              {opening && <button type="button" onClick={() => setTab("opening")} title="Plans and popular moves" className="shrink-0 h-9 px-3.5 flex items-center gap-2 border-b border-line text-sm text-left hover:bg-accent-soft"><BookOpen className="size-4 shrink-0 text-accent" /><span className="truncate font-semibold">{opening.name}</span><span className="ml-auto text-xs text-ink3">{opening.eco}</span></button>}
+            </>}
             <div className="flex-1 min-h-0 overflow-y-auto">
-              {shownTab === "moves" ? <MoveList line={line} moves={moves} ply={ply} onPick={go} /> : <ReviewSummary game={game} moves={moves} line={line} onPick={go} ply={ply} />}
+              {shownTab === "opening" ? (retry ? <p className="p-6 text-center text-sm text-ink2">Hidden while you look for the move.</p>
+                : <OpeningPanel fen={fen} moves={path} name={opening} me={me} review={game.review} line={line} onLine={!side} next={side ? side.moves[side.at]?.uci : line[ply]?.uci} onPlay={onMove} onHover={setHover} />)
+              : shownTab === "moves" ? <MoveList line={line} moves={moves} ply={ply} onPick={go} /> : <ReviewSummary game={game} moves={moves} line={line} onPick={go} ply={ply} />}
             </div>
           </div>
           <div className="shrink-0 flex items-center gap-1.5">

@@ -82,7 +82,7 @@ function moved(board: Board, from: number, to: number): Board {
 }
 
 /** What `side` wins by capturing with one given piece, if both sides then recapture sensibly. Can be negative. Null if illegal. */
-function captureGain(board: Board, from: number, to: number): number | null {
+export function captureGain(board: Board, from: number, to: number): number | null {
   const side = board[from]!.color;
   const next = moved(board, from, to);
   if (inCheck(next, side)) return null; // pinned, or the king would step into an attack

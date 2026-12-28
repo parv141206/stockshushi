@@ -2,7 +2,7 @@ import { Chess } from "chess.js";
 import { resultScore, sideToMove } from "./classify";
 import { formatScore, winPercentFor } from "./score";
 import {
-  attackers, exchangeGain, findMotif, isBackRankMate, materialAtEnd, materialSwing, type Motif, NAME, play, pvToSan, readBoard, sacrifice, sq, type Target, VALUE,
+  attackers, captureGain, exchangeGain, findMotif, isBackRankMate, materialAtEnd, materialSwing, type Motif, NAME, play, pvToSan, readBoard, sacrifice, sq, type Target, VALUE,
 } from "./tactics";
 import type { Arrow, Color, EngineResult, Explanation, MoveClass, Score } from "./types";
 
@@ -53,7 +53,7 @@ export function explain(input: ExplainInput): Explanation {
   if (c.bestSan && before.lines[0]?.pv[0] !== playedUci) {
     return say(cls === "excellent" ? `Very close to the engine's first choice, ${c.bestSan}.` : `A solid move. The engine likes ${c.bestSan} a little more.`);
   }
-  return say(`The engine's first choice, at ${formatScore(resultScore(after))}.`);
+  return say("The engine's first choice.");
 }
 
 /** For trainers: why a move is bad, without giving away the right one. */
@@ -149,7 +149,7 @@ function losesMaterial(c: Context): Explanation | null {
       const even = got === name ? `, so the ${name}s are just traded` : got && VALUE[m.captured] === c.taken ? `, a fair trade of ${name} for ${got}` : "";
       const intro = `${c.replySan} takes back${even}.`;
       if (motif) return say(`${intro} But now the ${NAME[m.piece]} is ${describe(motif, c.mine)}.`.replace("is a skewer:", "makes a skewer:"), [red, ...motifArrows(motif, m.to)]);
-      if (later) return say(`${intro} The trouble comes after that: ${later.text}.`, [red, ...later.arrows]);
+      if (later) return say(`${intro} The trouble comes later: ${later.text}.`, [red, ...later.arrows]);
       return say(`${intro} But further on ${vague}.`, [red]);
     }
 
@@ -164,7 +164,7 @@ function losesMaterial(c: Context): Explanation | null {
       return say(`This leaves ${piece} ${defended ? "without enough protection" : "undefended"}, and ${c.replySan} ${wins}.`, [red]);
     }
     if (motif) return say(`This allows ${c.replySan}, ${describe(motif, c.mine)}.`, [red, ...motifArrows(motif, m.to)]);
-    if (later) return say(`This allows ${c.replySan}. After the trades, ${later.text}.`, [red, ...later.arrows]);
+    if (later) return say(`This allows ${c.replySan}. Then, ${later.text}.`, [red, ...later.arrows]);
     return say(`This allows ${c.replySan}, and further on ${vague}.`, [red]);
   }
 
@@ -179,7 +179,7 @@ function losesMaterial(c: Context): Explanation | null {
       return say(`This lets ${c.replySan} win ${c.mine} ${NAME[target.type]} on ${next.to}.`, [red, next.from === m.to ? arrow(c.reply[2]!, "yellow") : { from: next.to, color: "yellow" }]);
     }
   }
-  if (later) return say(`This allows ${c.replySan}. Later in the engine's line ${later.text}.`, [red, ...later.arrows]);
+  if (later) return say(`This allows ${c.replySan}. Then, ${later.text}.`, [red, ...later.arrows]);
   return say(`After ${c.replySan} ${vague}.`, [red]);
 }
 
@@ -189,6 +189,8 @@ function laterLoss(c: Context, lost: number): Explanation | null {
   const now = readBoard(c.fenAfter);
   const old = readBoard(c.fenBefore);
   let prev = play(g, c.reply[0]!);
+  /** What is played between the reply and the capture. */
+  const path: string[] = [];
   for (let i = 1; i < Math.min(c.reply.length, 9); i++) {
     const board = readBoard(g.fen());
     const uci = c.reply[i]!;
@@ -202,12 +204,17 @@ function laterLoss(c: Context, lost: number): Explanation | null {
         const guard = same(old) && attackers(old, target, c.turn).includes(sq(c.move.from)) && !attackers(now, target, c.turn).includes(sq(c.move.to));
         const what = gain === VALUE[m.captured] ? `wins ${c.mine} ${NAME[m.captured]} on ${m.to}` : `wins material on ${m.to}`;
         const mover = now[sq(m.from)];
-        return say(`${m.san} ${what}${guard ? `, which ${c.mine} ${NAME[c.move.piece]} was guarding from ${c.move.from}` : ""}`,
-          // Only draw what is already standing there on the board the user sees.
-          mover?.color === m.color && mover.type === m.piece ? [arrow(uci, "yellow")] : same(now) ? [{ from: m.to, color: "yellow" }] : []);
+        // The capture may only work once the moves before it are played, so say them, and say why the capturer is safe.
+        const lead = path.length <= 5 ? `after ${path.join(" ")}, ` : "a few moves later, ";
+        const [take, back] = pvToSan(g.fen(), c.reply.slice(i + 1), 2);
+        const backed = VALUE[m.piece] > VALUE[m.captured] && take && back && c.reply[i + 1]!.slice(2, 4) === m.to && c.reply[i + 2]!.slice(2, 4) === m.to ? ` (${take} is met by ${back})` : "";
+        return say(`${lead}${m.san} ${what}${backed}${guard ? `, which ${c.mine} ${NAME[c.move.piece]} was guarding from ${c.move.from}` : ""}`,
+          // An arrow reads as "play this now", so it needs a capture that already pays on the board the user sees. Otherwise only ring the piece.
+          mover?.color === m.color && mover.type === m.piece && same(now) && attackers(now, target, m.color).includes(sq(m.from)) && (captureGain(now, sq(m.from), target) ?? 0) > 0 ? [arrow(uci, "yellow")] : same(now) ? [{ from: m.to, color: "yellow" }] : []);
       }
     }
     prev = m;
+    path.push(m.san);
   }
   return null;
 }

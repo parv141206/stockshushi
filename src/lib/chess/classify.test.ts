@@ -88,12 +88,19 @@ describe("explain", () => {
     expect(e.text).toBe("dxe4 takes back, so the knights are just traded. But now the pawn is forking your queen on d3 and knight on f3.");
     expect(e.arrows).toEqual([{ from: "d5", to: "e4", color: "red" }, { from: "e4", to: "d3", color: "yellow" }, { from: "e4", to: "f3", color: "yellow" }]);
   });
+  it("does not draw a capture that only works later in the line", () => {
+    const fen = "rn2k1r1/pppbqp2/3bpn2/3pN1p1/3P4/3BPQB1/PPPN1PP1/R3K2R b KQq - 1 11";
+    const after = "rn2k1r1/pp1bqp2/3bpn2/2ppN1p1/3P4/3BPQB1/PPPN1PP1/R3K2R w KQq - 0 12";
+    const e = explainBadMove(fen, "c7c5", result(fen, [160, "b8c6 e5c6"]), result(after, [450, "d4c5 d6c5 h1h6 c5d6 e1c1 d7a4 f3f6 e7f6 h6f6 b8a6"]));
+    expect(e.text).toBe("This allows dxc5. Then, after Bxc5 Rh6 Bd6 O-O-O Ba4, Qxf6 wins your knight on f6 (Qxf6 is met by Rxf6).");
+    expect(e.arrows).toEqual([{ from: "d4", to: "c5", color: "red" }, { from: "f6", color: "yellow" }]); // a ring: Qxf6 at once loses the queen
+  });
   it("walks past a fair trade to the pawn that lost its guard", () => {
     const fen = "r3r1k1/ppp2ppp/2nq1n2/3p4/3P2b1/5NP1/PPP1BPP1/RN1QR1K1 w - - 5 12";
     const after = "r3r1k1/ppp2ppp/2nq1n2/3p4/3P2b1/6P1/PPP1BPPN/RN1QR1K1 b - - 6 12";
     const e = explainBadMove(fen, "f3h2", result(fen, [-15, "b1d2 e8e6 c2c3 a8e8"]), result(after, [-290, "g4e2 e1e2 e8e2 d1e2 c6d4 e2d2 c7c5 c2c3 d4c6"]));
-    expect(e.text).toBe("This allows Bxe2. After the trades, Nxd4 wins your pawn on d4, which your knight was guarding from f3.");
-    expect(e.arrows.map((a) => a.from + a.to)).toEqual(["g4e2", "c6d4"]);
+    expect(e.text).toBe("This allows Bxe2. Then, after Rxe2 Rxe2 Qxe2, Nxd4 wins your pawn on d4, which your knight was guarding from f3.");
+    expect(e.arrows.map((a) => a.from + a.to)).toEqual(["g4e2", "d4undefined"]);
   });
   it("mate allowed and mate missed", () => {
     const f = "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2";
