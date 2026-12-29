@@ -28,12 +28,12 @@ Then open http://localhost:3456. Setup downloads about 90 MB. `pnpm run setup --
 
 ## Put it online
 
-On your own computer there is no login. Online there always is one, for a single account that only you can create.
+On your own computer there is no login. Online there always is one, for accounts that only you can create. Each account has its own progress.
 
 1. Import the repo in Vercel and connect a [Turso](https://vercel.com/marketplace/tursocloud) database to the project. It provides `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
 2. Set `APP_TZ` to your timezone, for example `Asia/Kolkata`, so a day ends when yours does.
 3. Deploy. The build fetches the engines and puzzles and creates the tables.
-4. Create your account: `vercel env pull .env.cloud.local --environment production`, then `pnpm account --cloud`. Run it again to change the password.
+4. Create your account: `vercel env pull .env.cloud.local --environment production`, then `pnpm account --cloud`. Run it again to change the password. Add `--add` to make one for a friend.
 
 ## How it works
 

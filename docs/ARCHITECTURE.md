@@ -45,5 +45,5 @@ Do interactive checks with playwright-core (`channel: "chrome"`): really play mo
 
 - `src/server/db/index.ts` uses Turso when `TURSO_DATABASE_URL` is set, else the local file. `reference.db` is always a file, shipped with the server.
 - `scripts/vercel-build.ts` fetches engines and `reference.db`, migrates, then builds. Servers online never migrate by themselves.
-- `src/server/auth.ts`: one account, scrypt, hashed session tokens, locks per address. Every tRPC call goes through `procedure`, which needs a session.
+- `src/server/auth.ts`: accounts made by script only, scrypt, hashed session tokens, locks per address. Every tRPC call goes through `procedure`, which needs a session and runs the call in `asUser()`. Account 1 owns the plain tables, others get `u2_games` and so on (`src/server/db/tenant.ts`).
 - Dates: use `src/server/day.ts`, never the server's own clock zone.

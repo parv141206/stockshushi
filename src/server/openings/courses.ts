@@ -10,7 +10,7 @@ const cache = new WeakMap<Course, { key: string; tree: CourseTree }>();
 
 /** Building a tree replays every line, so keep it until the course file or the user's lines change. */
 function treeOf(course: Course, custom: CustomLine[]) {
-  const key = custom.map((l) => l.id).join();
+  const key = JSON.stringify(custom);
   let hit = cache.get(course);
   if (hit?.key !== key) cache.set(course, (hit = { key, tree: buildTree(course, custom) }));
   return hit.tree;
