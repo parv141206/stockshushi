@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import type { EngineLine, EngineResult } from "@/lib/chess/types";
+import { fullEngineUrl, fullFailed, useEngineChoice } from "./choice";
 import type { AnalyseOptions } from "./index";
 
 /** A search with no movetime still ends here, so one odd position can never block the queue for good. */
@@ -13,6 +14,7 @@ const cache = new Map<string, EngineResult>();
 /** Once the threaded build has failed to start, stay on the single-threaded one. */
 let singleOnly = false;
 
+const isFull = () => useEngineChoice.getState().kind === "full";
 const abortError = () => new DOMException("Analysis aborted", "AbortError");
 
 /** One worker with its own queue: searches run one at a time, in the order they were asked for. */
@@ -46,7 +48,7 @@ class Engine {
     if (legal === 0) return { fen, depth: 0, lines: [] };
     const multiPv = Math.min(Math.max(1, opts.multiPv ?? 1), legal);
 
-    const key = `${fen}|${depth}|${multiPv}`;
+    const key = `${useEngineChoice.getState().kind}|${fen}|${depth}|${multiPv}`;
     const hit = cache.get(key);
     if (hit) {
       cache.delete(key);
@@ -85,6 +87,12 @@ class Engine {
 // Leave cores free for the UI and Maia.
 const cores = () => navigator.hardwareConcurrency || 2;
 let shared: Engine | null = null;
+// A changed engine choice only counts for a fresh worker.
+useEngineChoice.subscribe((now, old) => {
+  if (now.kind === old.kind) return;
+  shared?.close();
+  shared = null;
+});
 
 export function analyse(fen: string, opts?: AnalyseOptions): Promise<EngineResult> {
   shared ??= new Engine(Math.min(4, Math.max(1, cores() - 1)));
@@ -94,6 +102,7 @@ export function analyse(fen: string, opts?: AnalyseOptions): Promise<EngineResul
 /**
  * Many positions at once, for game reviews. Several one-thread engines sharing out the positions took 34 s for a game that
  * one four-thread engine needed 84 s for (busy laptop, depth 14), and the shared engine stays free for the board.
+ * The full engine takes about 800 MB a piece, so there it is one engine with several threads.
  * `onResult` gets results in the order of `fens`.
  */
 export async function analyseAll(
@@ -101,8 +110,10 @@ export async function analyseAll(
   opts: Omit<AnalyseOptions, "onUpdate">,
   onResult: (r: EngineResult, index: number) => void | Promise<void>,
 ): Promise<void> {
-  const size = Math.min(4, Math.max(1, Math.floor(cores() / 2)), fens.length);
-  const pool = Array.from({ length: size }, () => new Engine(1));
+  const half = Math.max(1, Math.floor(cores() / 2));
+  const size = isFull() ? 1 : Math.min(4, half, fens.length);
+  const threads = isFull() ? Math.min(6, half) : 1;
+  const pool = Array.from({ length: size }, () => new Engine(threads));
   const stop = new AbortController(); // one failure ends the other searches too
   const signal = opts.signal ? AbortSignal.any([opts.signal, stop.signal]) : stop.signal;
   const jobs = fens.map((fen, i) => pool[i % size]!.analyse(fen, { ...opts, signal }));
@@ -190,6 +201,14 @@ export function parseInfo(text: string, flip: 1 | -1): EngineLine | null {
 }
 
 async function start(threads: number): Promise<Worker> {
+  if (isFull()) {
+    try {
+      return await boot(await fullEngineUrl(), threads, 64);
+    } catch {
+      fullFailed();
+      cache.clear();
+    }
+  }
   if (threads > 1 && globalThis.crossOriginIsolated && !singleOnly) {
     try {
       return await boot("/engine/stockfish-19-lite.js", threads, 64);

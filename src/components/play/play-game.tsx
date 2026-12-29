@@ -1,8 +1,9 @@
 "use client";
-import { Flag, FlipVertical2, Lightbulb, Plus, Undo2 } from "lucide-react";
+import { Flag, FlipVertical2, Gauge, Lightbulb, Plus, Undo2 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Board, type Arrow } from "@/components/board/board";
+import { EvalBar } from "@/components/board/eval-bar";
 import { legalPremove, withPremoves } from "@/components/board/premove";
 import { ShushiSays } from "@/components/mascot/shushi";
 import { Button, buttonClass, Card, LinkButton, Segmented } from "@/components/ui";
@@ -13,6 +14,8 @@ import { material, pvToSan } from "@/lib/chess/tactics";
 import { analyse, humanMove } from "@/lib/engine";
 import { play as playSound, playMove } from "@/lib/sound";
 import { api } from "@/lib/trpc";
+import type { EngineResult, Score } from "@/lib/chess/types";
+import { useSaveSettings } from "@/lib/use-save-settings";
 import { useSettings } from "@/lib/use-settings";
 import { BOT, canTakeback, newGame, otherSide, outcome, replay, takeback, toPgn, turnOf, type GameState } from "./game";
 
@@ -22,7 +25,8 @@ const COACH_SEARCH = { depth: 14, movetimeMs: 1500 };
 const REASON_END = { win: "You won!", loss: "You lost this one", draw: "A draw" };
 
 export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameState; update: (f: (g: GameState) => GameState) => void; onRematch: (g: GameState) => void; onNew: () => void }) {
-  const { name, elo: myElo } = useSettings();
+  const { name, elo: myElo, playEvalBar } = useSettings();
+  const saveSettings = useSaveSettings();
   const utils = api.useUtils();
   const [flip, setFlip] = useState(false);
   const [hint, setHint] = useState<Arrow[]>([]);
@@ -147,6 +151,17 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
 
   const facing = flip ? otherSide(g.color) : g.color;
   const shownFen = at === 0 ? g.startFen : history[at - 1]!.after;
+  // The same short search as the coach and the hint, so they share answers and never wait long for each other. The coach goes first.
+  const [score, setScore] = useState<Score | null>(null);
+  const coachBusy = status === "coach";
+  useEffect(() => {
+    if (!playEvalBar || coachBusy) return;
+    const ctrl = new AbortController();
+    const show = (r: EngineResult) => { if (!ctrl.signal.aborted) setScore(resultScore(r)); };
+    // The first few depths jump around, so the bar keeps the last score until then.
+    analyse(shownFen, { ...COACH_SEARCH, signal: ctrl.signal, onUpdate: (r) => r.depth >= 8 && show(r) }).then(show).catch(() => undefined);
+    return () => ctrl.abort();
+  }, [playEvalBar, shownFen, coachBusy]);
   const edge = material(shownFen, g.color === "white" ? "w" : "b");
   const strip = (mine: boolean) => {
     const lead = mine ? edge : -edge;
@@ -176,8 +191,9 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
       <div className="w-[min(calc(100vh-108px),calc(100vw-660px))] shrink-0 flex flex-col justify-center">
         {strip(facing !== g.color)}
         {/* A right click takes the queued moves back, before it can draw anything. */}
-        <div onMouseDownCapture={(e) => { if (e.button === 2 && queue.length) { e.preventDefault(); e.stopPropagation(); setQueue([]); } }}>
-        <Board fen={live ? withPremoves(shownFen, queue) : shownFen} orientation={facing} movable={live && (myTurn || canQueue) ? g.color : "none"} premove={canQueue ? g.color : undefined} lastMove={at ? g.moves[at - 1] : null} arrows={view !== null ? [] : g.alert ? (g.alert.arrows ?? []) : hint}
+        <div className="flex gap-2" onMouseDownCapture={(e) => { if (e.button === 2 && queue.length) { e.preventDefault(); e.stopPropagation(); setQueue([]); } }}>
+        {playEvalBar && <EvalBar score={score} orientation={facing} />}
+        <Board className="flex-1 min-w-0" fen={live ? withPremoves(shownFen, queue) : shownFen} orientation={facing} movable={live && (myTurn || canQueue) ? g.color : "none"} premove={canQueue ? g.color : undefined} lastMove={at ? g.moves[at - 1] : null} arrows={view !== null ? [] : g.alert ? (g.alert.arrows ?? []) : hint}
           marks={marks}
           onMove={(uci) => (canQueue ? setQueue((q) => [...q, uci]) : push(uci, sanOf(uci)))} />
         </div>
@@ -223,14 +239,15 @@ export function PlayGame({ game: g, update, onRematch, onNew }: { game: GameStat
         ) : askResign ? (
           <div className="flex items-center gap-2"><span className="flex-1 font-semibold">Give up this game?</span><Button variant="secondary" size="sm" onClick={() => setAskResign(false)}>No</Button><Button variant="bad" size="sm" onClick={() => { setAskResign(false); update((x) => ({ ...x, resigned: true, alert: null })); }}>Resign</Button></div>
         ) : (
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-5 gap-2">
             {([
               ["Hint", Lightbulb, () => void askHint(), !myTurn || hinting || view !== null],
               ["Undo", Undo2, back, !canTakeback(g)],
               ["Flip", FlipVertical2, () => setFlip((f) => !f), false],
+              ["Eval", Gauge, () => saveSettings({ playEvalBar: !playEvalBar }), false],
               ["Resign", Flag, () => setAskResign(true), false],
             ] as const).map(([label, Icon, act, off]) => (
-              <button key={label} type="button" disabled={off} onClick={act} className={buttonClass("secondary", "md", "h-14 px-0 flex-col gap-0.5 text-xs")}><Icon className="size-5" />{label}</button>
+              <button key={label} type="button" aria-pressed={label === "Eval" ? playEvalBar : undefined} title={label === "Eval" ? "Show who is winning next to the board" : undefined} disabled={off} onClick={act} className={buttonClass("secondary", "md", cn("h-14 px-0 flex-col gap-0.5 text-xs", label === "Eval" && playEvalBar && "bg-accent-soft border-accent"))}><Icon className="size-5" />{label}</button>
             ))}
           </div>
         )}

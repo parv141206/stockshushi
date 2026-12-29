@@ -16,7 +16,7 @@ const COPIES: { from: string; to: string; files: string[] }[] = [
   {
     from: "node_modules/stockfish/bin",
     to: "public/engine",
-    files: ["stockfish-19-lite.js", "stockfish-19-lite.wasm", "stockfish-19-lite-single.js", "stockfish-19-lite-single.wasm"],
+    files: ["stockfish-19-lite.js", "stockfish-19-lite.wasm", "stockfish-19-lite-single.js", "stockfish-19-lite-single.wasm", "stockfish-19.js", "stockfish-19.wasm"],
   },
   {
     from: "node_modules/onnxruntime-web/dist",

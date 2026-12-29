@@ -3,9 +3,10 @@ import { Database, Download, Grid2x2, Palette, SlidersHorizontal, Swords, Upload
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ShushiSays } from "@/components/mascot/shushi";
 import { ContextSidebar } from "@/components/shell/app-shell";
-import { Button, Card, inputClass, Page, Segmented } from "@/components/ui";
+import { Button, Card, inputClass, Page, Progress, Segmented } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { Settings } from "@/lib/settings";
+import { switchToFull, switchToLite, useEngineChoice } from "@/lib/engine/choice";
 import { play } from "@/lib/sound";
 import { BOARDS, PIECES, themeById } from "@/lib/themes";
 import { api } from "@/lib/trpc";
@@ -58,6 +59,7 @@ export function SettingsPage() {
           <Row label="My level" hint="Your chess.com rating, roughly. Opponents and opening replies are matched to it."><div className="w-96"><Range label="My level" min={400} max={2400} step={50} value={s.elo} onCommit={(elo) => save({ elo })} /></div></Row>
           <Row label="Puzzle rating" hint="Moves with every puzzle. Set it by hand if they feel too easy or too hard."><div className="w-96"><Range label="Puzzle rating" min={400} max={2800} step={25} value={s.puzzleRating} onCommit={(puzzleRating) => save({ puzzleRating, puzzleSetup: true, placement: 0 })} /></div></Row>
           <Row label="Daily goal" hint="A puzzle is 5 XP, a finished unit 15, a game 15."><div className="w-96"><Range label="Daily goal" min={10} max={200} step={10} value={s.dailyXp} format={(v) => `${v} XP`} onCommit={(dailyXp) => save({ dailyXp })} /></div></Row>
+          <EngineRow />
           <Row label="Engine depth" hint="Deeper is more exact and slower. 14 is plenty below 2000."><div className="w-96"><Range label="Engine depth" min={8} max={24} step={1} value={s.engineDepth} onCommit={(engineDepth) => save({ engineDepth })} /></div></Row>
         </Section>
 
@@ -83,6 +85,18 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <div className="flex items-center gap-6 min-h-10"><div className="flex-1 min-w-0"><div className="font-semibold">{label}</div>{hint && <div className="text-sm text-ink2">{hint}</div>}</div><div className="flex items-center gap-2 shrink-0">{children}</div></div>;
+}
+function EngineRow() {
+  const { kind, progress, problem } = useEngineChoice();
+  return (
+    <div className="flex flex-col gap-2">
+      <Row label="Engine on this device" hint="Full judges more exactly. It is a 99 MB download, uses about 1 GB of memory and makes reviews slower. For laptops.">
+        {progress !== null && <><Progress value={progress} className="w-32" label="Download" /><span className="w-10 text-sm text-ink2 tabular-nums">{Math.round(progress * 100)}%</span></>}
+        <Segmented label="Engine on this device" value={progress !== null ? "full" : kind} onChange={(v) => (v === "full" ? void switchToFull() : switchToLite())} options={[{ value: "lite", label: "Lite" }, { value: "full", label: "Full" }]} />
+      </Row>
+      {problem && <p role="alert" className="text-sm text-bad">{problem}</p>}
+    </div>
+  );
 }
 function Tile({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children: ReactNode }) {
   return (

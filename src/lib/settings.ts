@@ -25,6 +25,8 @@ export const settingsSchema = z.object({
   engineDepth: z.number().int().min(8).max(24),
   /** Engine lines shown next to a reviewed game. 0 = off. */
   engineLines: z.number().int().min(0).max(5),
+  /** Eval bar next to the board while playing Shushi. */
+  playEvalBar: z.boolean(),
   /** Slugs of courses on the user's path. */
   activeCourses: z.array(z.string()),
   /** False until the welcome page is finished or skipped. */
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   engineDepth: 14,
   engineLines: 3,
+  playEvalBar: false,
   activeCourses: ["london", "caro-kann", "kings-indian"],
   onboarded: false,
 };

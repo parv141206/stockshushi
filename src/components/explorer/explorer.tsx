@@ -1,10 +1,11 @@
 "use client";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Chess, DEFAULT_POSITION, validateFen } from "chess.js";
-import { ChevronLeft, ChevronRight, ClipboardPaste, FlipVertical2, RotateCcw, Swords } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardPaste, FlipVertical2, Network, RotateCcw, Swords } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Board } from "@/components/board/board";
 import { EvalBar } from "@/components/board/eval-bar";
+import { LineMap } from "@/components/games/line-map";
 import { ShushiSays } from "@/components/mascot/shushi";
 import { Button, inputClass, LinkButton, Segmented, Spinner } from "@/components/ui";
 import { formatScore } from "@/lib/chess/score";
@@ -40,6 +41,7 @@ export function Explorer({ moves, fen }: { moves: string[]; fen?: string }) {
   const elo = useSettings((s) => s.elo);
   const [band, setBand] = useState<Band>(() => String(lichessBand(elo)) as Band);
   const [hover, setHover] = useState<string | null>(null);
+  const [mapping, setMapping] = useState(false);
   const [pasting, setPasting] = useState(false);
 
   const here = line[ply - 1]?.fen ?? start;
@@ -51,7 +53,7 @@ export function Explorer({ moves, fen }: { moves: string[]; fen?: string }) {
   const lineName = api.book.lineName.useQuery({ moves: played }, { enabled: standard, placeholderData: keepPreviousData, staleTime: Infinity });
   const posName = api.book.name.useQuery({ fen: here }, { enabled: !standard, staleTime: Infinity });
   const name = standard ? (ply ? lineName.data : null) : posName.data;
-  const engine = useEngine(here);
+  const engine = useEngine(mapping ? null : here);
 
   const playedKey = played.join(",");
   useEffect(() => {
@@ -97,6 +99,8 @@ export function Explorer({ moves, fen }: { moves: string[]; fen?: string }) {
 
   return (
     <div className="h-full min-h-[560px] flex justify-center gap-6 p-6">
+      {mapping && <LineMap start={start} game={line} ply={ply} orientation={side} onClose={() => setMapping(false)}
+        onUse={(from, ucis) => { setMapping(false); setLine([...line.slice(0, from), ...replay(line[from - 1]?.fen ?? start, ucis)]); setPly(from + ucis.length); }} />}
       <div className="min-w-0 flex-1 flex justify-end items-start">
         <div className="w-[calc(round(down,min(100%_-_38px,100vh_-_48px),8px)_+_38px)] flex gap-2.5">
           <EvalBar score={score} orientation={side} />
@@ -156,6 +160,7 @@ export function Explorer({ moves, fen }: { moves: string[]; fen?: string }) {
             <Icon label="Forward" onClick={() => go(ply + 1)} disabled={ply === line.length}><ChevronRight className="size-5" /></Icon>
             <Icon label="Flip the board" onClick={() => setSide(side === "white" ? "black" : "white")}><FlipVertical2 className="size-[18px]" /></Icon>
             <Icon label="Start over" onClick={() => reset(DEFAULT_POSITION)} disabled={standard && !line.length}><RotateCcw className="size-[18px]" /></Icon>
+            <Icon label="Line map" onClick={() => setMapping(true)}><Network className="size-[18px]" /></Icon>
             <Icon label="Paste a position (FEN)" onClick={() => setPasting(true)}><ClipboardPaste className="size-[18px]" /></Icon>
             <LinkButton className="ml-auto" href={`/play?fen=${encodeURIComponent(here)}&color=${side}&label=${encodeURIComponent(name?.name ?? "Explorer position")}`}><Swords className="size-4" />Play from here</LinkButton>
           </div>
@@ -174,10 +179,12 @@ function pvText(fen: string, pv: string[]) {
   }).join(" ");
 }
 
-function useEngine(fen: string) {
+/** Null = off. */
+function useEngine(fen: string | null) {
   const depth = useSettings((s) => s.engineDepth);
-  const [state, setState] = useState<{ fen: string; result: EngineResult | null; failed: boolean }>({ fen, result: null, failed: false });
+  const [state, setState] = useState<{ fen: string | null; result: EngineResult | null; failed: boolean }>({ fen, result: null, failed: false });
   useEffect(() => {
+    if (!fen) return;
     const abort = new AbortController();
     const show = (result: EngineResult) => { if (!abort.signal.aborted) setState({ fen, result, failed: false }); };
     // The short wait keeps the engine from starting on every position while an arrow key is held.

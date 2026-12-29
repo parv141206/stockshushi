@@ -2,7 +2,7 @@
 import type { inferRouterOutputs } from "@trpc/server";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Chess, DEFAULT_POSITION } from "chess.js";
-import { ArrowLeft, BookOpen, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ExternalLink, FlipVertical2, Play, RotateCcw, Share2, SkipForward, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, ExternalLink, FlipVertical2, Network, Play, RotateCcw, Share2, SkipForward, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Board, type Arrow } from "@/components/board/board";
@@ -25,6 +25,7 @@ import { EngineLines } from "./engine-lines";
 import { EvalGraph } from "./eval-graph";
 import { formatDate, moveNo, OUTCOME, outcomeOf, sourceName } from "./format";
 import { judgeMove, playUci } from "./judge";
+import { LineMap } from "./line-map";
 import { MoveList } from "./move-list";
 import { OpeningPanel } from "./opening-panel";
 import { SharePgn } from "./share-pgn";
@@ -68,6 +69,7 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
   const [retry, setRetry] = useState<Retry | null>(null);
   const [tab, setTab] = useState<"moves" | "opening" | "summary" | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [mapping, setMapping] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const judging = useRef<AbortController | null>(null);
   const remove = api.games.remove.useMutation({ onSuccess: () => { void utils.games.list.invalidate(); void utils.mistakes.invalidate(); void utils.progress.invalidate(); router.push("/games"); } });
@@ -150,7 +152,7 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
   const [hover, setHover] = useState<string | null>(null);
   // The review itself needs the processor, and lines would give the answer away while I look for a better move.
   const linesOff = retry ? "Hidden while you look for the move." : running ? "The lines start when the review is done." : null;
-  const live = useLiveEval(side || (lineCount > 0 && !linesOff) ? fen : null, Math.max(1, lineCount));
+  const live = useLiveEval(!mapping && (side || (lineCount > 0 && !linesOff)) ? fen : null, Math.max(1, lineCount));
   const liveLine = live.result?.lines[0];
   useEffect(() => setHover(null), [fen]);
 
@@ -191,6 +193,7 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
     if (!m) return;
     if (!side && line[ply]?.uci === m.uci) return go(ply + 1);
     playMove(m.san);
+    setTab("moves"); // where the new line is listed
     const base: Side = side ?? { from: ply, start: fen, moves: [], at: 0, kind: "whatif", playing: false };
     setSide({ ...base, moves: [...base.moves.slice(0, base.at), m], at: base.at + 1, kind: "whatif", playing: false });
   };
@@ -207,6 +210,19 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
     if (!added.length) return;
     playMove(added.at(-1)!.san);
     setSide({ ...base, moves: [...base.moves.slice(0, base.at), ...added], at: base.at + added.length, kind: "whatif", playing: false });
+  };
+
+  /** A line from the map: the part that was really played is the game, the rest a side line. */
+  const openLine = (from: number, ucis: string[]) => {
+    setMapping(false);
+    const off = ucis.findIndex((u, i) => line[from + i]?.uci !== u);
+    if (off < 0) return go(from + ucis.length);
+    const at = from + off, start = at ? line[at - 1]!.fen : line[0]!.before;
+    const added: Side["moves"] = [];
+    for (const uci of ucis.slice(off)) { const m = playUci(added.at(-1)?.fen ?? start, uci); if (!m) break; added.push(m); }
+    judging.current?.abort();
+    setRetry(null); setPly(at); setTab("moves");
+    setSide({ from: at, start, moves: added, at: added.length, kind: "whatif", playing: false });
   };
 
   /* ---------- What Shushi says ---------- */
@@ -231,7 +247,6 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
         </p>
       </>
     );
-    actions = <Button size="sm" onClick={leave}><Undo2 className="size-4" />Back to the game</Button>;
   } else if (retry && retryMove) {
     mood = retry.status === "right" ? "cheer" : retry.status === "wrong" ? "sad" : "think";
     says = retry.status === "right" ? <><b>Yes, {retry.text} is the way.</b> {retry.uci === retryMove.bestUci ? "That is the engine's first choice too." : `The engine's first choice is ${retryMove.bestSan}, and yours is just as good.`}</>
@@ -285,6 +300,7 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
         <Chip tone={out.tone}>{out.label}</Chip>
         <span className="text-sm text-ink2 truncate min-w-0">{[game.opening, formatDate(game.playedAt), game.speed, sourceName(game.source)].filter(Boolean).join(" · ")}</span>
         <div className="ml-auto flex items-center gap-1 shrink-0">
+          <Button size="sm" variant="secondary" className="mr-1" disabled={!!linesOff} title={linesOff ?? "Explore the lines from here as a map of boards"} onClick={() => { if (side?.playing) setSide({ ...side, playing: false }); setMapping(true); }}><Network className="size-4" />Line map</Button>
           {game.url && <a href={game.url} target="_blank" rel="noreferrer" aria-label="Open the original game" title="Open the original game" className="size-8 grid place-items-center rounded-xl text-ink2 hover:bg-accent-soft"><ExternalLink className="size-4" /></a>}
           <Button size="sm" variant="ghost" className="px-2" aria-label="Export this game" title="Export PGN" onClick={() => setSharing(true)}><Share2 className="size-4" /></Button>
           {game.review && !running && <Button size="sm" variant="ghost" className="px-2" aria-label="Review again" title="Review again" onClick={() => { leave(); startReviews([game.id], utils, true); }}><RotateCcw className="size-4" /></Button>}
@@ -293,6 +309,9 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
             : <Button size="sm" variant="ghost" className="px-2" aria-label="Remove this game" title="Remove this game" onClick={() => setConfirmRemove(true)}><Trash2 className="size-4" /></Button>}
         </div>
       </header>
+      {mapping && <LineMap orientation={orientation} ply={side ? side.from : ply} branch={side?.moves.slice(0, side.at).map((m) => m.uci)}
+        start={line[0]!.before} game={line.map((m, i) => ({ uci: m.uci, fen: m.fen, score: moves[i]?.scoreAfter, depth: game.review?.depth }))}
+        onClose={() => setMapping(false)} onUse={openLine} />}
       {sharing && <SharePgn game={game} fen={fen} onClose={() => setSharing(false)} />}
       <div className="flex-1 min-h-0 flex gap-5">
         <BoardStage top={strip(other)} bottom={strip(orientation)} bar={<EvalBar score={shownScore} orientation={orientation} />}>
@@ -314,7 +333,7 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
             <div className="flex-1 min-h-0 overflow-y-auto">
               {shownTab === "opening" ? (retry ? <p className="p-6 text-center text-sm text-ink2">Hidden while you look for the move.</p>
                 : <OpeningPanel fen={fen} moves={path} name={opening} me={me} review={game.review} line={line} onLine={!side} next={side ? side.moves[side.at]?.uci : line[ply]?.uci} onPlay={onMove} onHover={setHover} />)
-              : shownTab === "moves" ? <MoveList line={line} moves={moves} ply={ply} onPick={go} /> : <ReviewSummary game={game} moves={moves} line={line} onPick={go} ply={ply} />}
+              : shownTab === "moves" ? <MoveList line={line} moves={moves} ply={side ? side.from : ply} onPick={go} side={side} onSide={(at) => side && setSide({ ...side, at, playing: false })} onLeave={leave} /> : <ReviewSummary game={game} moves={moves} line={line} onPick={go} ply={ply} />}
             </div>
           </div>
           <div className="shrink-0 flex items-center gap-1.5">
@@ -323,7 +342,8 @@ function Review({ game, startPly }: { game: Game; startPly: number | null }) {
             <Button variant="secondary" className={nav} aria-label="Next move" title="Right arrow" onClick={() => step(1)}><ChevronRight className="size-5" /></Button>
             <Button variant="secondary" className={nav} aria-label="End of the game" title="End" onClick={() => go(line.length)}><ChevronLast className="size-5" /></Button>
             <Button variant="secondary" className={nav} aria-label="Flip the board" title="F" onClick={() => setFlipped((x) => !x)}><FlipVertical2 className="size-4" /></Button>
-            <Button className="ml-auto" title="N" disabled={!nextBad} onClick={() => nextBad && go(nextBad.ply)}><SkipForward className="size-4" />Next mistake</Button>
+            {side ? <Button className="ml-auto" title="Escape" onClick={leave}><Undo2 className="size-4" />Back to the game</Button>
+            : <Button className="ml-auto" title="N" disabled={!nextBad} onClick={() => nextBad && go(nextBad.ply)}><SkipForward className="size-4" />Next mistake</Button>}
           </div>
         </aside>
       </div>
